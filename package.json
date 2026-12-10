@@ -1,0 +1,33 @@
+{
+  "name": "odyssey-portfolio",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Gianluca Alves — portfolio inspired by 2001: A Space Odyssey",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "shots": "node scripts/scrollshot.mjs dist shots --stops 0,4,8,12,16,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100",
+    "lint:slop": "node .research/hallmark/skills/hallmark/scripts/sloplint.mjs dist --render"
+  },
+  "dependencies": {
+    "lenis": "1.3.30",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "@fontsource/jost": "5.3.1",
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.5",
+    "@types/three": "0.187.0",
+    "playwright": "1.65.2",
+    "typescript": "5.9.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

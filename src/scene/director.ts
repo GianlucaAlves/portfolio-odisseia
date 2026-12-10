@@ -1,0 +1,225 @@
+import * as THREE from "three";
+import type { Timeline } from "../engine/timeline";
+import { clamp, range, smoothstep } from "../engine/math";
+import { createDawn } from "./dawn";
+import { createDiscovery } from "./discovery";
+import { fullscreenQuad } from "./gl";
+import { createOrbit, type Tag } from "./orbit";
+import { createRoom } from "./room";
+import { createStargate } from "./stargate";
+import type { FrameCtx, SceneSet } from "./types";
+
+type SetName = "dawn" | "orbit" | "discovery" | "stargate" | "room";
+
+export interface Plan {
+  a: SetName;
+  b: SetName | null;
+  mix: number;
+  fade: number;
+  fadeColor: "black" | "white";
+}
+
+/** Which WebGL set(s) the timeline calls for, and how they blend. Pure, so it is unit tested. */
+export function plan(t: Timeline): Plan {
+  let a: SetName = "dawn";
+  let b: SetName | null = null;
+  let mix = 0;
+  let fade = 0;
+  let fadeColor: Plan["fadeColor"] = "black";
+  switch (t.active) {
+    case "inicio":
+    case "aurora":
+      a = "dawn";
+      break;
+    case "salto":
+      if (t.act2 < 0.22) a = "dawn";
+      else if (t.act2 < 0.26) {
+        a = "dawn";
+        b = "orbit";
+        mix = smoothstep(range(t.act2, 0.22, 0.26));
+      } else a = "orbit";
+      break;
+    case "orbita":
+      a = "orbit";
+      break;
+    case "missao":
+      a = "discovery";
+      break;
+    case "infinito":
+      if (t.act4 < 0.13) a = "discovery";
+      else if (t.act4 < 0.19) {
+        a = "discovery";
+        b = "stargate";
+        mix = smoothstep(range(t.act4, 0.13, 0.19));
+      } else a = "stargate";
+      fade = smoothstep(range(t.act4, 0.84, 0.98));
+      fadeColor = "white";
+      break;
+    case "contato":
+      a = "room";
+      break;
+  }
+  if (t.boundary) {
+    const k = smoothstep(1 - clamp(Math.abs(t.boundary.dist) / (0.32 * t.vh)));
+    if (k > fade) {
+      fade = k;
+      fadeColor = t.boundary.color;
+    }
+  }
+  return { a, b, mix, fade, fadeColor };
+}
+
+
+/** roomRGB / inkRGB: the CSS room and page colours in sRGB 0..1, so fades land exactly on the DOM ground. */
+export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, number, number], inkRGB: [number, number, number]) {
+  const fadeWhite = new THREE.Vector3(...roomRGB);
+  const fadeBlack = new THREE.Vector3(...inkRGB);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  renderer.autoClear = true;
+
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  let dpr = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75);
+  const rtOpts = { type: THREE.HalfFloatType, samples: 4, depthBuffer: true };
+  const rtA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const rtB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+
+  const post = new THREE.ShaderMaterial({
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      tA: { value: rtA.texture },
+      tB: { value: rtB.texture },
+      uMix: { value: 0 },
+      uFade: { value: 0 },
+      uFadeColor: { value: new THREE.Vector3() },
+      uToneA: { value: 1 },
+      uToneB: { value: 1 },
+      uVignette: { value: 0.9 },
+      uGrain: { value: 0.05 },
+      uAberration: { value: 0.6 },
+      uTime: { value: 0 },
+      uRes: { value: new THREE.Vector2(1, 1) },
+    },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tA; uniform sampler2D tB; uniform float uMix; uniform float uFade; uniform vec3 uFadeColor;
+      uniform float uToneA; uniform float uToneB; uniform float uVignette; uniform float uGrain; uniform float uAberration;
+      uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
+      vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+      vec3 toSRGB(vec3 c){ c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+      vec3 grab(sampler2D t, vec2 uv, float tone){
+        vec2 o = (uv - 0.5) * 0.004 * uAberration;
+        vec3 c = vec3(texture2D(t, uv + o).r, texture2D(t, uv).g, texture2D(t, uv - o).b);
+        c = mix(c, aces(c * 1.1), tone);
+        return toSRGB(c);
+      }
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        vec3 col = grab(tA, vUv, uToneA);
+        if (uMix > 0.001) col = mix(col, grab(tB, vUv, uToneB), uMix);
+        vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y;
+        float v = smoothstep(1.15, 0.25, length(q));
+        col *= mix(1.0, v, uVignette);
+        col += (hash(vUv * uRes + fract(uTime * 7.13) * 100.0) - 0.5) * uGrain;
+        col = mix(col, uFadeColor, uFade);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const postScene = new THREE.Scene();
+  postScene.add(fullscreenQuad(post));
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+  const dawn = createDawn(renderer);
+  const orbit = createOrbit() as ReturnType<typeof createOrbit> & { setPixel(px: number): void };
+  const discovery = createDiscovery();
+  const stargate = createStargate();
+  const room = createRoom(new THREE.Color().setRGB(roomRGB[0], roomRGB[1], roomRGB[2], THREE.SRGBColorSpace));
+  const sets: Record<SetName, SceneSet> = { dawn, orbit, discovery, stargate, room };
+  const tone: Record<SetName, number> = { dawn: 1, orbit: 1, discovery: 1, stargate: 0, room: 0 };
+
+  let w = 1, h = 1;
+  function resize() {
+    w = innerWidth;
+    h = innerHeight;
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(w, h, false);
+    const pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
+    rtA.setSize(pw, ph);
+    rtB.setSize(pw, ph);
+    post.uniforms.uRes.value.set(pw, ph);
+    for (const s of Object.values(sets)) s.resize(w, h);
+    (stargate as unknown as { setRes(w: number, h: number): void }).setRes(pw, ph);
+    orbit.setPixel(dpr);
+    for (const s of [dawn, discovery]) {
+      s.scene.traverse((o) => {
+        const m = (o as THREE.Points).material as THREE.ShaderMaterial | undefined;
+        if (m && "uniforms" in m && m.uniforms.uPixel) m.uniforms.uPixel.value = dpr;
+      });
+    }
+  }
+  resize();
+  addEventListener("resize", resize);
+
+  // Adaptive resolution: if frames run long for a second, render fewer pixels.
+  let slow = 0;
+  function adapt(dt: number) {
+    slow = dt > 1 / 40 ? slow + 1 : Math.max(0, slow - 2);
+    if (slow > 60 && dpr > 0.7) {
+      dpr = Math.max(0.7, dpr * 0.82);
+      slow = 0;
+      resize();
+    }
+  }
+
+  function draw(set: SceneSet, target: THREE.WebGLRenderTarget) {
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(set.clear, 1);
+    renderer.clear();
+    renderer.render(set.scene, set.camera);
+  }
+
+  let current: Plan | null = null;
+  function frame(t: Timeline, ctx: FrameCtx) {
+    const p = plan(t);
+    current = p;
+    const A = sets[p.a];
+    A.update(t, ctx);
+    draw(A, rtA);
+    const useB = p.b && p.mix > 0.001;
+    if (useB) {
+      const B = sets[p.b!];
+      B.update(t, ctx);
+      draw(B, rtB);
+    }
+    const B = useB ? sets[p.b!] : A;
+    const m = useB ? p.mix : 0;
+    const u = post.uniforms;
+    u.uMix.value = m;
+    u.uToneA.value = tone[p.a];
+    u.uToneB.value = useB ? tone[p.b!] : 0;
+    u.uVignette.value = A.post.vignette + (B.post.vignette - A.post.vignette) * m;
+    u.uGrain.value = A.post.grain + (B.post.grain - A.post.grain) * m;
+    u.uAberration.value = A.post.aberration + (B.post.aberration - A.post.aberration) * m;
+    u.uFade.value = p.fade;
+    (u.uFadeColor.value as THREE.Vector3).copy(p.fadeColor === "white" ? fadeWhite : fadeBlack);
+    u.uTime.value = ctx.time;
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+    adapt(ctx.dt);
+  }
+
+  return {
+    frame,
+    renderer,
+    get plan() {
+      return current;
+    },
+    /** Station module tags for the DOM, valid when the orbit set rendered this frame. */
+    tags(): Tag[] | null {
+      return current && (current.a === "orbit" || current.b === "orbit") ? orbit.tags : null;
+    },
+    monolith: () => dawn.monolithScreen(),
+  };
+}

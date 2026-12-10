@@ -1,0 +1,9 @@
+node_modules/
+dist/
+shots/
+test-results/
+playwright-report/
+.research/
+.hallmark/
+*.log
+shots-reduced/

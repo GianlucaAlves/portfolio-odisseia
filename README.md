@@ -1,0 +1,47 @@
+# Gianluca Alves — Portfólio “Odisseia”
+
+Portfólio em uma página inspirado em *2001: uma odisseia no espaço* (1968). A trajetória real de programador é contada em quatro atos, com cenas WebGL que reagem ao scroll e ao cursor. Versões em português (`/`) e inglês (`/en/`).
+
+| Ato | Seção | Conteúdo |
+| --- | --- | --- |
+| I · Aurora | `#aurora` | Hero e sobre: deserto ao amanhecer e um monólito que acompanha o mouse |
+| II · Salto | `#salto` | Stack: o osso vira partículas e depois uma estação orbital, com um módulo por área |
+| III · Missão Júpiter | `#missao` | Projetos: rolo de compartimentos da Discovery One; o olho do HAL 9000 filtra por tecnologia |
+| IV · Infinito | `#infinito`, `#contato` | Stargate, depois o quarto branco com os contatos |
+
+## Comandos
+
+```bash
+npm install
+npm run dev          # servidor de desenvolvimento (Vite)
+npm run build        # typecheck + build estático com prerender PT/EN em dist/
+npm run preview      # serve dist/ em http://127.0.0.1:4173
+npm test             # testes unitários (Vitest)
+npx playwright install chromium   # uma vez só
+npm run test:e2e     # E2E + axe em desktop e Pixel 7 (rode o build antes)
+npm run shots        # screenshots ao longo do scroll em shots/ (rode o build antes)
+```
+
+`npm run lint:slop` roda o sloplint do Hallmark e precisa do repositório clonado em `.research/hallmark` (ignorado pelo git).
+
+## Estrutura
+
+```
+src/
+  content/   dados reais (projetos, stack, contatos) e textos PT/EN
+  render.ts  HTML puro, usado no prerender; o site é legível sem JavaScript
+  engine/    timeline do scroll (Lenis), estágios e matemática
+  scene/     cenas Three.js: dawn, orbit, discovery, stargate, room e o director
+  ui/        HAL 9000 (filtro) e diálogos dos projetos
+  styles/    tokens, base e main
+e2e/, tests/ Playwright e Vitest
+scripts/     scrollshot (captura de tela ao longo do scroll)
+public/      screenshots dos projetos, currículo e favicon
+```
+
+## Notas
+
+- Não há nenhuma imagem ou trecho do filme. Todas as cenas são geradas em WebGL.
+- Com `prefers-reduced-motion`, as animações de câmera e de partículas ficam estáticas.
+- A imagem Open Graph é provisória.
+- Referências: Scrolltide para coreografia de scroll e o script de scrollshot; Hallmark para o sloplint e as regras de design; UI/UX Pro Max e Taste Skill para tipografia e paleta.
