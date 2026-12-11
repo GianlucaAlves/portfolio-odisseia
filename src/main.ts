@@ -270,7 +270,11 @@ function drawTags() {
       if (el.style.opacity !== "0") el.style.opacity = "0";
       continue;
     }
-    el.style.opacity = tg.o.toFixed(3);
+    // fade tags out as they near the nav bar or the viewport edges instead of clipping under them
+    // (the tag layer scrolls with its section, so measure where the tag really lands on screen)
+    const y = tg.y + (el.parentElement?.getBoundingClientRect().top ?? 0);
+    const edge = Math.min(1, Math.max(0, (y - 96) / 60), Math.max(0, (innerHeight - y - 40) / 60), Math.max(0, (innerWidth - tg.x - el.offsetWidth - 8) / 40));
+    el.style.opacity = (tg.o * edge).toFixed(3);
     el.style.transform = `translate3d(${tg.x.toFixed(1)}px, ${tg.y.toFixed(1)}px, 0) translateY(-50%)`;
     el.classList.toggle("is-active", tg.active);
   }

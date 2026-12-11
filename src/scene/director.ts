@@ -133,10 +133,10 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   const dawn = createDawn(renderer, code);
-  const orbit = createOrbit() as ReturnType<typeof createOrbit> & { setPixel(px: number): void };
+  const orbit = createOrbit(renderer) as ReturnType<typeof createOrbit> & { setPixel(px: number): void };
   const discovery = createDiscovery(renderer);
   const stargate = createStargate();
-  const room = createRoom(new THREE.Color().setRGB(roomRGB[0], roomRGB[1], roomRGB[2], THREE.SRGBColorSpace));
+  const room = createRoom(new THREE.Color().setRGB(roomRGB[0], roomRGB[1], roomRGB[2], THREE.SRGBColorSpace), renderer);
   const sets: Record<SetName, SceneSet> = { dawn, orbit, discovery, stargate, room };
   const tone: Record<SetName, number> = { dawn: 1, orbit: 1, discovery: 1, stargate: 0, room: 0 };
   // Bloom: light bleeds where the film would have it bleed (sun, monolith screen, engines, the Stargate).
@@ -145,6 +145,8 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
   // Software GL (SwiftShader, llvmpipe) cannot afford the extra blur passes; the scenes read fine without them.
   const glInfo = renderer.getContext().getExtension("WEBGL_debug_renderer_info");
   const softGL = /swiftshader|llvmpipe|software/i.test(glInfo ? String(renderer.getContext().getParameter(glInfo.UNMASKED_RENDERER_WEBGL)) : "");
+  // and a CPU rasteriser pays for every pixel and MSAA sample, so render smaller and unsampled there
+  if (softGL) { dpr = 0.75; rtA.samples = 0; rtB.samples = 0; }
 
   let w = 1, h = 1;
   function resize() {

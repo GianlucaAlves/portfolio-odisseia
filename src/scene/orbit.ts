@@ -3,7 +3,8 @@ import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.j
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Timeline } from "../engine/timeline";
 import { clamp, damp, easeInOutCubic, easeOutCubic, lerp, range, smoothstep } from "../engine/math";
-import { makeBoneGeometry, makeEarth, makeStars, panelTexture, rng } from "./gl";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { boxUV, hullTexture, makeBoneGeometry, makeEarth, makeStars, rng, spaceEnv } from "./gl";
 import type { FrameCtx, SceneSet } from "./types";
 
 /*
@@ -20,56 +21,100 @@ export const MODULE_COUNT = 5;
 const RING_R = 2.6;
 const TILT = 0.42;
 
-function buildStation(hullMat: THREE.Material) {
+const rbox = (w: number, h: number, d: number, r = 0.03) => new RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2.1, h / 2.1, d / 2.1));
+const flat = (g: THREE.BufferGeometry) => {
+  const n = g.index ? g.toNonIndexed() : g;
+  if (n.attributes.uv) n.deleteAttribute("uv");
+  return n;
+};
+const merged = (parts: THREE.BufferGeometry[]) => boxUV(mergeGeometries(parts.map(flat))!, 1 / 1.6);
+
+/*
+ * Two wheels on a central mast, after Space Station V: each wheel is a
+ * flattened tube with a continuous window band and a lit outer rim, joined to
+ * the hub by paired spokes. The mast carries the axial docking port on top,
+ * radiators and an antenna below.
+ */
+function buildStation(hullMat: THREE.MeshStandardMaterial, metalMat: THREE.MeshStandardMaterial) {
   const parts: THREE.BufferGeometry[] = [];
-  const add = (g: THREE.BufferGeometry) => parts.push(g);
-  add(new THREE.CylinderGeometry(0.34, 0.34, 2.6, 28, 1));
-  add(new THREE.CylinderGeometry(0.2, 0.26, 0.6, 20).translate(0, 1.55, 0));
-  add(new THREE.CylinderGeometry(0.55, 0.2, 0.18, 24).translate(0, -1.4, 0));
+  const metal: THREE.BufferGeometry[] = [];
+  // mast, hub collars and the docking port
+  parts.push(new THREE.CylinderGeometry(0.34, 0.34, 2.6, 40, 1));
+  parts.push(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 40).translate(0, 0.6, 0), new THREE.CylinderGeometry(0.5, 0.5, 0.3, 40).translate(0, -0.6, 0));
+  parts.push(new THREE.CylinderGeometry(0.22, 0.3, 0.5, 32).translate(0, 1.5, 0));
+  parts.push(new THREE.TorusGeometry(0.24, 0.035, 10, 40).rotateX(Math.PI / 2).translate(0, 1.76, 0));
+  parts.push(new THREE.CylinderGeometry(0.55, 0.22, 0.2, 32).translate(0, -1.4, 0));
+  metal.push(new THREE.CylinderGeometry(0.03, 0.03, 0.9, 8).translate(0, -1.95, 0));
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    metal.push(rbox(0.05, 0.7, 0.42, 0.01).translate(0.62, -1.05, 0).rotateY(a));
+  }
   for (const y of [-0.6, 0.6]) {
-    add(new THREE.TorusGeometry(RING_R, 0.17, 18, 160).rotateX(Math.PI / 2).translate(0, y, 0));
+    // wheel: a tube flattened into a rounded rectangle section
+    parts.push(new THREE.TorusGeometry(RING_R, 0.2, 20, 200).rotateX(Math.PI / 2).scale(1, 0.72, 1).translate(0, y, 0));
+    // weld seams every few degrees and a thin rim on each side
+    for (const dy of [-0.15, 0.15]) metal.push(new THREE.TorusGeometry(RING_R, 0.012, 6, 220).rotateX(Math.PI / 2).translate(0, y + dy, 0));
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2;
+      parts.push(new THREE.TorusGeometry(0.205, 0.012, 6, 24).scale(1, 0.72, 1).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * RING_R, y, Math.sin(a) * RING_R));
+    }
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + (y > 0 ? 0 : Math.PI / 4);
-      const spoke = new THREE.CylinderGeometry(0.055, 0.055, RING_R - 0.35, 10).rotateZ(Math.PI / 2);
-      spoke.translate((RING_R - 0.35) / 2 + 0.3, y, 0).rotateY(-a);
-      add(spoke);
-    }
-    for (let k = 0; k < 20; k++) {
-      const a = (k / 20) * Math.PI * 2;
-      const box = new THREE.BoxGeometry(0.12, 0.22, 0.3).rotateY(-a).translate(Math.cos(a) * (RING_R + 0.17), y, Math.sin(a) * (RING_R + 0.17));
-      add(box);
+      for (const dy of [-0.07, 0.07]) {
+        const spoke = new THREE.CylinderGeometry(0.035, 0.035, RING_R - 0.62, 10).rotateZ(Math.PI / 2);
+        spoke.translate((RING_R - 0.62) / 2 + 0.48, y + dy, 0).rotateY(-a);
+        parts.push(spoke);
+      }
+      // a lift car where each spoke pair meets the wheel
+      parts.push(rbox(0.22, 0.3, 0.22, 0.04).translate(RING_R - 0.32, y, 0).rotateY(-a));
     }
   }
-  const hull = mergeGeometries(parts)!;
+  const hull = merged(parts);
   const hullMesh = new THREE.Mesh(hull, hullMat);
+  const metalMesh = new THREE.Mesh(merged(metal), metalMat);
 
-  // the five stack modules sit on the upper wheel
+  // the five stack modules sit on the upper wheel: a pressurised can with a docking collar and a light strip
   const modules: THREE.Mesh[] = [];
-  const moduleGeo = new THREE.BoxGeometry(0.62, 0.42, 0.95);
+  const moduleGeo = merged([
+    rbox(0.56, 0.36, 0.9, 0.08),
+    new THREE.CylinderGeometry(0.13, 0.15, 0.12, 24).translate(0, -0.22, 0),
+    rbox(0.6, 0.04, 0.94, 0.02).translate(0, 0.08, 0),
+    rbox(0.1, 0.06, 0.2, 0.02).translate(0.12, 0.2, 0.2),
+    rbox(0.14, 0.05, 0.12, 0.02).translate(-0.1, 0.2, -0.25),
+  ]);
+  const stripGeo = new THREE.PlaneGeometry(0.06, 0.74).rotateX(-Math.PI / 2);
   for (let i = 0; i < MODULE_COUNT; i++) {
     const a = (i / MODULE_COUNT) * Math.PI * 2;
-    const mat = new THREE.MeshStandardMaterial({ color: 0xcfcac0, roughness: 0.5, metalness: 0.25, emissive: 0xd8301f, emissiveIntensity: 0 });
+    const mat = (hullMat as THREE.MeshStandardMaterial).clone();
+    mat.emissive = new THREE.Color(0xd8301f);
+    mat.emissiveIntensity = 0;
     const m = new THREE.Mesh(moduleGeo, mat);
     m.position.set(Math.cos(a) * RING_R, 0.6 + 0.36, Math.sin(a) * RING_R);
     m.rotation.y = -a;
     m.userData.angle = a;
+    // the strip faces outward on the module's +X side, and goes red when the module is the active one
+    const strip = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.25, 0.85), transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+    strip.rotation.z = Math.PI / 2;
+    strip.position.set(0.285, 0.0, 0);
+    m.add(strip);
+    m.userData.strip = strip.material;
     modules.push(m);
   }
-  // window band: a thin warm line around each wheel
+  // window bands: a warm line on the outer face of each wheel
   const windows = new THREE.Group();
   for (const y of [-0.6, 0.6]) {
-    const w = new THREE.Mesh(new THREE.TorusGeometry(RING_R + 0.175, 0.02, 6, 220).rotateX(Math.PI / 2).translate(0, y, 0), new THREE.MeshBasicMaterial({ color: 0xffd7a0, transparent: true, opacity: 0.85 }));
-    windows.add(w);
+    for (const dy of [-0.035, 0.035]) {
+      const w = new THREE.Mesh(new THREE.TorusGeometry(RING_R + 0.2, 0.011, 6, 260).rotateX(Math.PI / 2).translate(0, y + dy, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.15, 0.7), transparent: true, opacity: 0.85, toneMapped: false }));
+      windows.add(w);
+    }
   }
-  // geometry used only for sampling the particle targets (hull + modules)
-  // (the modules are left out: they are not part of the bone, they dock later, one per stack area)
+  // geometry used only for sampling the particle targets (the modules dock later, one per stack area)
   const sampleGeo = hull.clone();
-  return { hullMesh, modules, windows, sampleGeo };
+  return { hullMesh, metalMesh, modules, windows, sampleGeo };
 }
-
 export interface Tag { x: number; y: number; o: number; active: boolean }
 
-export function createOrbit(): SceneSet & { tags: Tag[] } {
+export function createOrbit(renderer: THREE.WebGLRenderer): SceneSet & { tags: Tag[] } {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 1200);
   const clear = new THREE.Color(0x020306);
@@ -94,12 +139,13 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
   const rig = new THREE.Group();
   scene.add(rig);
 
-  const tex = panelTexture(4);
-  tex.repeat.set(6, 2);
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: 0.55, metalness: 0.2, transparent: true, opacity: 0 });
-  const station = buildStation(hullMat);
+  scene.environment = spaceEnv(renderer, sun.position.clone(), { dir: earth.position.clone(), color: 0x5a86c8, size: 14 });
+  const { map, bump } = hullTexture(4);
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map, bumpMap: bump, bumpScale: 0.3, roughness: 0.55, metalness: 0.1, envMapIntensity: 0.6, transparent: true, opacity: 0 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x77726c, roughness: 0.42, metalness: 0.75, envMapIntensity: 0.7, transparent: true, opacity: 0 });
+  const station = buildStation(hullMat, metalMat);
   const stationGroup = new THREE.Group();
-  stationGroup.add(station.hullMesh, station.windows, ...station.modules);
+  stationGroup.add(station.hullMesh, station.metalMesh, station.windows, ...station.modules);
   rig.add(stationGroup);
 
   // ---- the shuttle that docks while the Ericsson chapter scrolls by
@@ -222,6 +268,8 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
     boneMat.opacity = 1 - smoothstep(range(p, 0.29, 0.34));
     bone.visible = boneMat.opacity > 0.001;
     hullMat.opacity = smoothstep(range(p, 0.44, 0.53));
+    metalMat.opacity = hullMat.opacity;
+    hullMat.transparent = metalMat.transparent = hullMat.opacity < 0.999;
     stationGroup.visible = hullMat.opacity > 0.001;
     // modules dock one at a time, in the order the stack was learned
     const start = 0.46, step = (0.975 - start) / MODULE_COUNT;
@@ -279,7 +327,10 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
     for (let i = 0; i < MODULE_COUNT; i++) {
       const m = station.modules[i];
       glow[i] = damp(glow[i], i === activeIdx ? 1 : 0, 6, ctx.dt);
-      (m.material as THREE.MeshStandardMaterial).emissiveIntensity = glow[i] * 0.9 + flash[i] * 2.4;
+      (m.material as THREE.MeshStandardMaterial).emissiveIntensity = glow[i] * 0.12 + flash[i] * 1.6;
+      const sm = m.userData.strip as THREE.MeshBasicMaterial;
+      sm.color.setRGB(lerp(1.6, 3.2, glow[i]), lerp(1.25, 0.32, glow[i]), lerp(0.85, 0.22, glow[i]));
+      sm.opacity = (m.material as THREE.MeshStandardMaterial).opacity * (0.55 + 0.45 * glow[i]);
       m.getWorldPosition(wp);
       nrm.set(Math.cos(m.userData.angle), 0, Math.sin(m.userData.angle)).applyQuaternion(rig.quaternion);
       toCam.copy(camera.position).sub(wp).normalize();

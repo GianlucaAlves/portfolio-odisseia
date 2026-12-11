@@ -9,7 +9,7 @@ import type { FrameCtx, SceneSet } from "./types";
  * the room, and a small luminous orb (the star child) drifting near it.
  * Calm on purpose: the contact copy is the point of this screen.
  */
-export function createRoom(roomColor: THREE.Color): SceneSet {
+export function createRoom(roomColor: THREE.Color, renderer?: THREE.WebGLRenderer): SceneSet {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
   const clear = roomColor.clone();
@@ -38,11 +38,14 @@ export function createRoom(roomColor: THREE.Color): SceneSet {
         vec3 seamC = vec3(0.72, 0.7, 0.66);
         vec2 c = abs(f - 0.5) * 2.0;
         float inner = 1.0 - 0.06 * max(c.x, c.y);
-        gl_FragColor = vec4(mix(seamC, tile * inner, seam), 1.0);
+        // a glossy floor: let the mirrored monolith show through faintly
+        gl_FragColor = vec4(mix(seamC, tile * inner, seam), 0.84 + 0.1 * (1.0 - seam));
         #include <fog_fragment>
       }`,
   });
+  floorMat.transparent = true;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), floorMat);
+  floor.renderOrder = 1;
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
@@ -51,9 +54,33 @@ export function createRoom(roomColor: THREE.Color): SceneSet {
   key.position.set(-3, 6, 4);
   scene.add(key);
 
-  const monolith = makeMonolith(3.6);
-  (monolith.material as THREE.MeshPhysicalMaterial).color.set(0x060607);
+  // a white-room environment (bright ceiling, pale walls, grey floor) so the
+  // lacquered monolith picks up crisp edge reflections instead of reading as a flat slab
+  let env: THREE.Texture | null = null;
+  if (renderer) {
+    const e = new THREE.Scene();
+    e.background = new THREE.Color(0.55, 0.53, 0.5);
+    const panel = (w: number, h: number, pos: THREE.Vector3, rotX: number, c: number) => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(c, c, c * 0.97), side: THREE.DoubleSide }));
+      m.position.copy(pos); m.rotation.x = rotX; e.add(m);
+    };
+    panel(30, 30, new THREE.Vector3(0, 10, 0), Math.PI / 2, 3.2);
+    panel(40, 40, new THREE.Vector3(0, -6, 0), Math.PI / 2, 0.35);
+    for (const x of [-8, -3, 2, 7]) panel(2.4, 18, new THREE.Vector3(x, 9.9, 0), Math.PI / 2, 6);
+    const pm = new THREE.PMREMGenerator(renderer);
+    env = pm.fromScene(e, 0.02).texture;
+    pm.dispose();
+  }
+  const monolith = makeMonolith(3.6, env);
+  const monoMat = monolith.material as THREE.MeshPhysicalMaterial;
+  monoMat.color.set(0x040405);
+  monoMat.envMapIntensity = 0.55;
+  monoMat.fog = false;
   scene.add(monolith);
+  // its reflection in the floor
+  const mirror = new THREE.Mesh(monolith.geometry, new THREE.MeshBasicMaterial({ color: 0x1a1918, fog: true }));
+  mirror.scale.y = -1;
+  scene.add(mirror);
   const shadow = new THREE.Mesh(
     new THREE.PlaneGeometry(3, 1.6),
     new THREE.ShaderMaterial({
@@ -102,6 +129,8 @@ export function createRoom(roomColor: THREE.Color): SceneSet {
     const tall = ctx.aspect < 0.9;
     monolith.position.set(tall ? 1.1 : 2.7, 1.8, tall ? -6.5 : -4.2);
     monolith.rotation.y = -0.35;
+    mirror.position.set(monolith.position.x, -monolith.position.y, monolith.position.z);
+    mirror.rotation.y = monolith.rotation.y;
     shadow.position.set(monolith.position.x + 0.4, 0.01, monolith.position.z + 0.5);
     orb.position.set(monolith.position.x - 1.5, 2.3 + Math.sin(ambient * 0.7) * 0.12, monolith.position.z + 2.4);
     halo.position.copy(orb.position);
