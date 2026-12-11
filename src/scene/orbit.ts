@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Timeline } from "../engine/timeline";
-import { clamp, damp, easeInOutCubic, lerp, range, smoothstep } from "../engine/math";
+import { clamp, damp, easeInOutCubic, easeOutCubic, lerp, range, smoothstep } from "../engine/math";
 import { makeBoneGeometry, makeEarth, makeStars, panelTexture, rng } from "./gl";
 import type { FrameCtx, SceneSet } from "./types";
 
@@ -62,9 +62,8 @@ function buildStation(hullMat: THREE.Material) {
     windows.add(w);
   }
   // geometry used only for sampling the particle targets (hull + modules)
-  const sampleParts = [hull.clone()];
-  for (const m of modules) sampleParts.push(moduleGeo.clone().applyMatrix4(new THREE.Matrix4().compose(m.position, m.quaternion, m.scale)));
-  const sampleGeo = mergeGeometries(sampleParts)!;
+  // (the modules are left out: they are not part of the bone, they dock later, one per stack area)
+  const sampleGeo = hull.clone();
   return { hullMesh, modules, windows, sampleGeo };
 }
 
@@ -102,6 +101,25 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
   const stationGroup = new THREE.Group();
   stationGroup.add(station.hullMesh, station.windows, ...station.modules);
   rig.add(stationGroup);
+
+  // ---- the shuttle that docks while the Ericsson chapter scrolls by
+  const shuttle = new THREE.Group();
+  const shMat = new THREE.MeshStandardMaterial({ color: 0xe8e4dc, roughness: 0.45, metalness: 0.3 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.62, 18), shMat);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 18).rotateX(Math.PI), shMat);
+  nose.position.y = -0.42;
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.05, 0.16), shMat);
+  wing.position.y = 0.12;
+  const engine = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.5, 0.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  engine.position.y = 0.36;
+  shuttle.add(body, nose, wing, engine);
+  shuttle.visible = false;
+  stationGroup.add(shuttle);
+  const port = new THREE.Vector3(0, 1.85 + 0.53, 0);
+  const approach = new THREE.Vector3(2.6, 6.2, 3.4);
+  const dockLight = new THREE.PointLight(0xffc890, 0, 4, 1.5);
+  dockLight.position.set(0, 1.9, 0);
+  stationGroup.add(dockLight);
 
   const boneGeo = makeBoneGeometry();
   const BONE_SCALE = 1.25;
@@ -181,6 +199,8 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
   let ambient = 0;
   let rotY = -Math.PI / 2;
   const glow = new Float32Array(MODULE_COUNT);
+  const dock = new Float32Array(MODULE_COUNT);
+  const flash = new Float32Array(MODULE_COUNT);
 
   function update(t: Timeline, ctx: FrameCtx) {
     const p = t.active === "orbita" || t.active === "missao" ? 1 : t.act2;
@@ -203,19 +223,41 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
     bone.visible = boneMat.opacity > 0.001;
     hullMat.opacity = smoothstep(range(p, 0.44, 0.53));
     stationGroup.visible = hullMat.opacity > 0.001;
-    for (const m of station.modules) {
+    // modules dock one at a time, in the order the stack was learned
+    const start = 0.46, step = (0.975 - start) / MODULE_COUNT;
+    let docked = 0;
+    for (let i = 0; i < MODULE_COUNT; i++) {
+      const a = start + i * step;
+      const d = p >= 1 ? 1 : easeOutCubic(range(p, a - 0.035, a + 0.045));
+      dock[i] = d;
+      flash[i] = smoothstep(range(p, a + 0.03, a + 0.045)) * (1 - smoothstep(range(p, a + 0.045, a + 0.1)));
+      docked += d;
+      const m = station.modules[i];
+      const ang = m.userData.angle as number;
+      const out = 1 - d;
+      m.position.set(Math.cos(ang) * (RING_R + out * 5), 0.96 + out * 2.4, Math.sin(ang) * (RING_R + out * 5));
+      m.rotation.set(out * 1.1, -ang + out * 2.4, out * 0.5);
       const mm = m.material as THREE.MeshStandardMaterial;
       mm.transparent = true;
-      mm.opacity = hullMat.opacity;
+      mm.opacity = hullMat.opacity * smoothstep(clamp(d * 2.5));
+      m.visible = mm.opacity > 0.002;
     }
-    (station.windows.children as THREE.Mesh[]).forEach((w) => ((w.material as THREE.MeshBasicMaterial).opacity = hullMat.opacity * 0.85));
+    const life = 0.25 + 0.75 * (docked / MODULE_COUNT);
+    (station.windows.children as THREE.Mesh[]).forEach((w) => ((w.material as THREE.MeshBasicMaterial).opacity = hullMat.opacity * 0.85 * life));
+
+    // the shuttle docks during the Ericsson chapter
+    const sd = easeInOutCubic(range(o, 0.04, 0.4));
+    shuttle.visible = o > 0.01 && hullMat.opacity > 0.5;
+    shuttle.position.lerpVectors(approach, port, sd);
+    shuttle.rotation.set((1 - sd) * 0.5, 0, (1 - sd) * -0.7);
+    (engine.material as THREE.MeshBasicMaterial).opacity = 1 - smoothstep(range(o, 0.36, 0.42));
+    dockLight.intensity = smoothstep(range(o, 0.38, 0.42)) * (1 - smoothstep(range(o, 0.42, 0.6))) * 6 + smoothstep(range(o, 0.4, 0.45)) * 0.6;
 
     // orientation: tumbling bone -> tilted station turned to the active module
     const spin = p * 16 + ambient * 0.7;
     e.set(0.15, 0.3, spin);
     qBone.setFromEuler(e);
-    const start = 0.46, step = (1 - start) / MODULE_COUNT;
-    const f = range(p, start + step / 2, 1 - step / 2) * (MODULE_COUNT - 1);
+    const f = range(p, start + step / 2, 0.975 - step / 2) * (MODULE_COUNT - 1);
     const targetY = (f * Math.PI * 2) / MODULE_COUNT - Math.PI / 2 + o * 1.6 + ambient * 0.03 * smoothstep(o * 3);
     rotY = targetY;
     e.set(TILT, rotY, 0, "XYZ");
@@ -237,7 +279,7 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
     for (let i = 0; i < MODULE_COUNT; i++) {
       const m = station.modules[i];
       glow[i] = damp(glow[i], i === activeIdx ? 1 : 0, 6, ctx.dt);
-      (m.material as THREE.MeshStandardMaterial).emissiveIntensity = glow[i] * 0.9;
+      (m.material as THREE.MeshStandardMaterial).emissiveIntensity = glow[i] * 0.9 + flash[i] * 2.4;
       m.getWorldPosition(wp);
       nrm.set(Math.cos(m.userData.angle), 0, Math.sin(m.userData.angle)).applyQuaternion(rig.quaternion);
       toCam.copy(camera.position).sub(wp).normalize();
@@ -247,7 +289,7 @@ export function createOrbit(): SceneSet & { tags: Tag[] } {
       tg.x = (wp.x * 0.5 + 0.5) * vw;
       tg.y = (-wp.y * 0.5 + 0.5) * vh;
       tg.active = i === activeIdx;
-      tg.o = t.active === "salto" ? hullMat.opacity * facing * smoothstep(range(p, 0.5, 0.56)) : 0;
+      tg.o = t.active === "salto" ? hullMat.opacity * facing * smoothstep(range(dock[i], 0.85, 1)) : 0;
     }
   }
 

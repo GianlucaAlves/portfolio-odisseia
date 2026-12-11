@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { Timeline } from "../engine/timeline";
 import { clamp, range, smoothstep } from "../engine/math";
 import { createDawn } from "./dawn";
@@ -71,7 +72,7 @@ export function plan(t: Timeline): Plan {
 
 
 /** roomRGB / inkRGB: the CSS room and page colours in sRGB 0..1, so fades land exactly on the DOM ground. */
-export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, number, number], inkRGB: [number, number, number]) {
+export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, number, number], inkRGB: [number, number, number], code: string[][]) {
   const fadeWhite = new THREE.Vector3(...roomRGB);
   const fadeBlack = new THREE.Vector3(...inkRGB);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
@@ -131,13 +132,19 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
   postScene.add(fullscreenQuad(post));
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
-  const dawn = createDawn(renderer);
+  const dawn = createDawn(renderer, code);
   const orbit = createOrbit() as ReturnType<typeof createOrbit> & { setPixel(px: number): void };
   const discovery = createDiscovery();
   const stargate = createStargate();
   const room = createRoom(new THREE.Color().setRGB(roomRGB[0], roomRGB[1], roomRGB[2], THREE.SRGBColorSpace));
   const sets: Record<SetName, SceneSet> = { dawn, orbit, discovery, stargate, room };
   const tone: Record<SetName, number> = { dawn: 1, orbit: 1, discovery: 1, stargate: 0, room: 0 };
+  // Bloom: light bleeds where the film would have it bleed (sun, monolith screen, engines, the Stargate).
+  const glowOf: Record<SetName, number> = { dawn: 0.38, orbit: 0.45, discovery: 0.5, stargate: 0.85, room: 0 };
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.5, 0.55, 0.82);
+  // Software GL (SwiftShader, llvmpipe) cannot afford the extra blur passes; the scenes read fine without them.
+  const glInfo = renderer.getContext().getExtension("WEBGL_debug_renderer_info");
+  const softGL = /swiftshader|llvmpipe|software/i.test(glInfo ? String(renderer.getContext().getParameter(glInfo.UNMASKED_RENDERER_WEBGL)) : "");
 
   let w = 1, h = 1;
   function resize() {
@@ -148,6 +155,7 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
     const pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
     rtA.setSize(pw, ph);
     rtB.setSize(pw, ph);
+    bloom.setSize(Math.max(2, Math.floor(pw / 1.5)), Math.max(2, Math.floor(ph / 1.5)));
     post.uniforms.uRes.value.set(pw, ph);
     for (const s of Object.values(sets)) s.resize(w, h);
     (stargate as unknown as { setRes(w: number, h: number): void }).setRes(pw, ph);
@@ -180,6 +188,12 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
     renderer.render(set.scene, set.camera);
   }
 
+  function glow(name: SetName, target: THREE.WebGLRenderTarget, dt: number) {
+    bloom.strength = glowOf[name];
+    if (softGL || bloom.strength < 0.01) return;
+    bloom.render(renderer, null as unknown as THREE.WebGLRenderTarget, target, dt, false);
+  }
+
   let current: Plan | null = null;
   function frame(t: Timeline, ctx: FrameCtx) {
     const p = plan(t);
@@ -187,11 +201,13 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
     const A = sets[p.a];
     A.update(t, ctx);
     draw(A, rtA);
+    glow(p.a, rtA, ctx.dt);
     const useB = p.b && p.mix > 0.001;
     if (useB) {
       const B = sets[p.b!];
       B.update(t, ctx);
       draw(B, rtB);
+      glow(p.b!, rtB, ctx.dt);
     }
     const B = useB ? sets[p.b!] : A;
     const m = useB ? p.mix : 0;

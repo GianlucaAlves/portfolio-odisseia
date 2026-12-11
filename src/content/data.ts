@@ -36,7 +36,7 @@ export const education = {
   end: "2028-07",
 };
 
-export const projects: Project[] = [
+const projectList: Omit<Project, "date">[] = [
   {
     id: "greener",
     kind: "academic",
@@ -424,6 +424,27 @@ export const projects: Project[] = [
     },
   },
 ];
+
+/**
+ * Month each repository was created on GitHub (GitHub API `created_at`,
+ * checked 2026-12-11). This is the only date we can prove for every project,
+ * so it is what orders the mission log: a real chronology, not a guess.
+ */
+export const projectStarted: Record<string, string> = {
+  agrirslab: "2025-09",
+  "terminal-portfolio": "2026-02",
+  medsystem: "2026-02",
+  plandica: "2026-02",
+  "mega-palpites": "2026-03",
+  "megasena-checker": "2026-03",
+  fatecbot: "2026-05",
+  "jornada-estagio": "2026-09",
+  greener: "2026-10",
+};
+const order = Object.keys(projectStarted);
+export const projects: Project[] = projectList
+  .map((p) => ({ ...p, date: projectStarted[p.id] }))
+  .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 
 /** The five station modules of Act II. Skill names come from the source skill groups and the Ericsson stack. */
 export const stackModules: StackModule[] = [

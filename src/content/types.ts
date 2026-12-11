@@ -15,6 +15,8 @@ export interface Project {
   id: string;
   kind: "academic" | "personal";
   team: boolean;
+  /** YYYY-MM the repository was created. */
+  date: string;
   stack: string[];
   repo: string;
   live: string;

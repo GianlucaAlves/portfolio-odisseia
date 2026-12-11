@@ -77,8 +77,8 @@ export function createRoom(roomColor: THREE.Color): SceneSet {
         float n = fbm(vP * 2.2 + vec3(0.0, uTime * 0.12, 0.0));
         vec3 core = vec3(0.86, 0.92, 1.0);
         vec3 rim = vec3(0.45, 0.62, 0.95);
-        vec3 col = mix(core, rim, pow(f, 1.6)) + n * 0.06;
-        float a = 0.55 + 0.4 * pow(f, 1.2);
+        vec3 col = mix(vec3(1.0), mix(core, rim, pow(f, 0.9)), smoothstep(0.0, 0.7, f)) + n * 0.06;
+        float a = smoothstep(1.0, 0.2, f) * 0.9;
         gl_FragColor = vec4(col, a); }`,
   });
   const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 32), orbMat);

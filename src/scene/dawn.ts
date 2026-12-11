@@ -3,6 +3,7 @@ import type { Timeline } from "../engine/timeline";
 import { clamp, damp, easeInOutCubic, easeOutCubic, lerp, range, smoothstep } from "../engine/math";
 import { makeBoneGeometry, makeMonolith, makeStars, rng, valueNoise2 } from "./gl";
 import type { FrameCtx, SceneSet } from "./types";
+import { createCodeScreen } from "./codeScreen";
 
 /*
  * ACT I: The Dawn of Man. A desert before sunrise, the monolith, a bone.
@@ -21,7 +22,7 @@ const K = (px: number, py: number, pz: number, lx: number, ly: number, lz: numbe
   look: new THREE.Vector3(lx, ly, lz),
 });
 
-export function createDawn(renderer: THREE.WebGLRenderer): SceneSet & { monolithScreen(): { x: number; y: number; r: number } } {
+export function createDawn(renderer: THREE.WebGLRenderer, code: string[][]): SceneSet & { monolithScreen(): { x: number; y: number; r: number } } {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 900);
   const clear = new THREE.Color(0x05060a);
@@ -132,6 +133,11 @@ export function createDawn(renderer: THREE.WebGLRenderer): SceneSet & { monolith
   const rim = new THREE.Mesh(monolith.geometry, rimMat);
   rim.scale.setScalar(1.04);
   monolith.add(rim);
+  // The monolith's face is a screen: Act I types the code he learned onto it.
+  const codeW = 1.44;
+  const screenFace = createCodeScreen(code, [0.2, 0.4, 0.6, 0.8], codeW, codeW * (1152 / 512));
+  screenFace.mesh.position.set(0, 0.02, 0.214);
+  monolith.add(screenFace.mesh);
 
   const pointerLight = new THREE.PointLight(0xd8e0ff, 0, 7, 1.6);
   scene.add(pointerLight);
@@ -166,17 +172,17 @@ export function createDawn(renderer: THREE.WebGLRenderer): SceneSet & { monolith
   // ---- Camera keys
   const wideKeys = [
     K(1.2, 1.7, 13, -3.4, 2.2, 0), // hero: monolith sits right of the headline
-    K(0.9, 1.3, 8.6, 0, 2.2, 0), // act1 .20
-    K(3.6, 0.95, 5.4, 1.6, 0.2, 2.6), // act1 .40 the bone
-    K(-3.2, 1.1, 6.2, 0, 2.6, 0), // act1 .60
-    K(0.0, 0.3, 4.4, 0, 3.9, 0), // act1 .80 alignment
+    K(0.6, 1.5, 7.2, 0, 2.0, 0), // act1 .20 face to face: a blank screen
+    K(1.5, 1.05, 6.6, 0.5, 1.5, 1.2), // act1 .40 first code, the bone lit at its foot
+    K(-2.2, 1.2, 6.0, 0, 2.2, 0), // act1 .60 the server code
+    K(0.25, 0.5, 5.6, 0, 3.3, 0), // act1 .80 alignment over the first project
   ];
   const tallKeys = [
     K(0, 1.8, 15, 0, 2.6, 0),
-    K(0.4, 1.4, 10, 0, 2.4, 0),
-    K(2.6, 1.0, 6.4, 1.6, 0.2, 2.6),
-    K(-2.8, 1.2, 7.4, 0, 2.6, 0),
-    K(0.0, 0.3, 5.4, 0, 4.0, 0),
+    K(0.3, 1.5, 8.6, 0, 2.1, 0),
+    K(1.2, 1.1, 8.2, 0.4, 1.7, 1.0),
+    K(-2.0, 1.2, 8.0, 0, 2.3, 0),
+    K(0.2, 0.5, 6.6, 0, 3.3, 0),
   ];
 
   const pos = new THREE.Vector3();
@@ -288,6 +294,7 @@ export function createDawn(renderer: THREE.WebGLRenderer): SceneSet & { monolith
     if (!ctx.reduced) dust.rotation.y += ctx.dt * 0.01;
     dustMat.opacity = 0.45 * dawn * (1 - space);
     ground.visible = space < 0.995;
+    screenFace.update(t.act1, t.hero, 1 - smoothstep(range(t.act2, 0, 0.07)), ctx.time, ctx.dt, ctx.reduced);
   }
 
   function resize(w: number, h: number) {

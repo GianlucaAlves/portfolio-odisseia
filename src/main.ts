@@ -6,6 +6,10 @@ import { damp } from "./engine/math";
 import { createBeats, createReel } from "./engine/stages";
 import { createTimeline, type Timeline } from "./engine/timeline";
 import { createHal } from "./ui/hal";
+import { createSound } from "./ui/sound";
+import { clockAt, type ClockFace, type LogEntry } from "./engine/clock";
+import { hudText, monolithCode, TRACK } from "./content/journey";
+import { clamp, range, smoothstep } from "./engine/math";
 
 const root = document.documentElement;
 const locale: Locale = root.lang.startsWith("en") ? "en" : "pt";
@@ -120,25 +124,101 @@ reelPin.addEventListener("scroll", () => (reelPin.scrollLeft = 0));
 const hal = createHal(locale, reduced, () => {
   reel.reset();
   reel.layout();
+  readLog();
 });
+
+// ---------- sound ----------
+const sound = createSound();
+const soundBtn = document.querySelector<HTMLButtonElement>("[data-sound]");
+if (soundBtn && sound.supported) {
+  soundBtn.hidden = false;
+  const label = soundBtn.querySelector<HTMLElement>(".nav__sound-label")!;
+  soundBtn.addEventListener("click", () => {
+    const next = !sound.on;
+    sound.setOn(next);
+    soundBtn.setAttribute("aria-pressed", String(next));
+    soundBtn.title = next ? hudText[locale].sound.on : hudText[locale].sound.off;
+    label.textContent = hudText[locale].sound.short;
+  });
+}
+function score(t: Timeline) {
+  if (!sound.on) return;
+  const a = t.active;
+  const dawnish = a === "inicio" || a === "aurora" || (a === "salto" && t.act2 < 0.2);
+  sound.mix({
+    wind: dawnish ? (a === "salto" ? 1 - range(t.act2, 0, 0.2) : 1) : 0,
+    choir: a === "inicio" ? 0.15 : a === "aurora" ? 0.15 + 0.55 * smoothstep(range(t.act1, 0.72, 0.9)) : a === "salto" ? 0.7 * (1 - range(t.act2, 0.08, 0.3)) : 0,
+    hum: (a === "salto" && t.act2 > 0.2) || a === "orbita" || a === "missao" ? 0.7 : a === "infinito" ? 0.7 * (1 - range(t.act4, 0.1, 0.25)) : 0,
+    gate: a === "infinito" ? range(t.act4, 0.12, 0.3) * (1 - range(t.act4, 0.84, 0.98)) : 0,
+    room: a === "contato" ? 1 : 0,
+    sweep: a === "infinito" ? range(t.act4, 0.15, 0.85) : 0,
+  });
+}
+
+// ---------- the Ericsson metrics count up as they rise into view ----------
+const counters = [...document.querySelectorAll<HTMLElement>("[data-count]")].map((el) => {
+  const raw = el.dataset.count!;
+  const m = raw.match(/^(\D*)(\d+)$/);
+  return { el, raw, prefix: m?.[1] ?? "", n: m ? Number(m[2]) : NaN, digits: m?.[2].length ?? 0, last: "" };
+});
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+function countUp(t: Timeline) {
+  if (t.active !== "orbita" && !(t.active === "salto" && t.act2 > 0.9)) return;
+  for (const k of counters) {
+    const r = k.el.getBoundingClientRect();
+    const p = reduced ? 1 : smoothstep(range(innerHeight - r.top, innerHeight * 0.06, innerHeight * 0.42));
+    let s: string;
+    if (!Number.isNaN(k.n)) s = k.prefix + String(Math.round(k.n * p)).padStart(k.digits, "0");
+    else {
+      const done = Math.floor(p * k.raw.length + 1e-6);
+      const seed = Math.floor(p * 24);
+      s = [...k.raw].map((ch, i) => (i < done ? ch : GLYPHS[(i * 7 + seed * 13) % GLYPHS.length])).join("");
+    }
+    if (s !== k.last) {
+      k.last = s;
+      k.el.textContent = s;
+    }
+  }
+}
 
 // ---------- nav + HUD ----------
 const navLinks = [...document.querySelectorAll<HTMLAnchorElement>("[data-nav]")];
 const progress = document.querySelector<HTMLElement>("[data-progress]")!;
 const hudEra = document.querySelector<HTMLElement>("[data-hud-era]")!;
 const hudPlace = document.querySelector<HTMLElement>("[data-hud-place]")!;
+const hudDot = document.querySelector<HTMLElement>("[data-hud-dot]")!;
+const hudFill = document.querySelector<HTMLElement>("[data-hud-fill]")!;
+const hud = document.querySelector<HTMLElement>(".hud")!;
+let log: LogEntry[] = [];
+const readLog = () =>
+  (log = reel.visiblePods().map((p) => ({ m: Number(p.dataset.month), ym: p.dataset.ym!, title: p.dataset.title! })));
+readLog();
+let lastFace = "";
+function drawClock(f: ClockFace) {
+  const key = f.label + "|" + f.place;
+  if (key !== lastFace) {
+    lastFace = key;
+    hudEra.textContent = f.label;
+    hudPlace.textContent = f.place;
+    hud.classList.remove("is-tick");
+    void hud.offsetWidth;
+    hud.classList.add("is-tick");
+  }
+  hud.classList.toggle("is-deep", f.m == null);
+  const x = f.m == null ? 0 : clamp((f.m - TRACK.from) / (TRACK.to - TRACK.from), 0, 1.06);
+  hudDot.style.setProperty("--x", x.toFixed(4));
+  hudFill.style.transform = `scaleX(${Math.min(1, x).toFixed(4)})`;
+}
 const actOf: Record<string, string> = { aurora: "aurora", salto: "salto", orbita: "salto", missao: "missao", infinito: "infinito" };
 let lastActive = "";
 function chrome(t: Timeline) {
   progress.style.transform = `scaleX(${t.doc.toFixed(4)})`;
-  root.classList.toggle("hud-off", (t.active === "salto" && t.act2 > 0.97) || t.active === "orbita" || t.active === "missao" || t.active === "contato");
+  root.classList.toggle("hud-off", t.active === "inicio" || (t.active === "salto" && t.act2 > 0.97) || t.active === "orbita" || t.active === "contato" || (t.active === "missao" && t.missionIntro < 0.12));
+  drawClock(clockAt(t, log, reel.position, locale));
   if (t.active === lastActive) return;
   lastActive = t.active;
   const act = actOf[t.active] ?? "";
   navLinks.forEach((a) => (a.dataset.nav === act ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
-  const era = c.hud.eras.find((e) => e.id === t.active) ?? c.hud.eras[0];
-  hudEra.textContent = era.era;
-  hudPlace.textContent = era.place;
   root.classList.toggle("is-light", t.active === "contato");
   root.classList.toggle("in-mission", t.active === "missao");
   root.dataset.act = t.active;
@@ -169,7 +249,7 @@ async function bootWebgl() {
   try {
     const { createDirector } = await import("./scene/director");
     document.body.prepend(canvas);
-    director = createDirector(canvas, cssRGB("--color-room"), cssRGB("--color-paper"));
+    director = createDirector(canvas, cssRGB("--color-room"), cssRGB("--color-paper"), monolithCode[locale]);
     root.classList.add("has-webgl");
     requestAnimationFrame(() => requestAnimationFrame(() => canvas.classList.add("is-ready")));
   } catch (err) {
@@ -200,9 +280,11 @@ onFrame((time, dt) => {
   measured = measure();
   pointer.x = damp(pointer.x, target.x, 4, dt);
   pointer.y = damp(pointer.y, target.y, 4, dt);
-  beats(measured);
+  root.style.setProperty("--lb", beats(measured).toFixed(3));
   reel.update(measured);
   chrome(measured);
+  countUp(measured);
+  score(measured);
   if (cursor) {
     if (pointerPx) {
       cur.x = damp(cur.x, pointerPx.x, 18, dt);

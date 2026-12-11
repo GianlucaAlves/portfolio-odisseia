@@ -11,6 +11,7 @@ import {
   stackModules,
 } from "./content/data";
 import shots from "./content/shots.json";
+import { formatMonth, hudText, milestones, monthOf, TRACK } from "./content/journey";
 import type { Locale, Project } from "./content/types";
 
 /*
@@ -58,15 +59,27 @@ function nav(l: Locale): string {
   <nav class="nav__acts" aria-label="${esc(c.nav.menu)}"><ol>${acts}</ol></nav>
   <div class="nav__end">
     <a class="nav__lang" href="${c.nav.langHref}" hreflang="${l === "pt" ? "en" : "pt-BR"}" lang="${l === "pt" ? "en" : "pt-BR"}">${c.nav.langShort}<span class="visually-hidden">, ${esc(c.nav.langLabel)}</span></a>
+    <button class="nav__sound" type="button" aria-pressed="false" data-sound hidden><span class="nav__wave" aria-hidden="true"><i></i><i></i><i></i></span><span class="nav__sound-label">${esc(hudText[l].sound.short)}</span></button>
     <a class="btn btn--small" href="#contato">${esc(c.nav.contact)}</a>
   </div>
   <div class="nav__progress" aria-hidden="true"><span data-progress></span></div>
 </header>
 <div class="hud" aria-hidden="true">
+  <span class="hud__kicker">${esc(hudText[l].log)}</span>
   <span class="hud__era" data-hud-era>${esc(c.hud.eras[0].era)}</span>
   <span class="hud__place" data-hud-place>${esc(c.hud.eras[0].place)}</span>
-</div>`;
+  <span class="hud__track" data-hud-track>
+    <span class="hud__line"><span class="hud__fill" data-hud-fill></span></span>
+    ${milestones.map((s) => `<span class="hud__tick" style="--x: ${trackX(s.m)}"></span>`).join("")}
+    <span class="hud__yr" style="--x: ${trackX(0)}">2025</span><span class="hud__yr" style="--x: ${trackX(12)}">2026</span>
+    <span class="hud__dot" data-hud-dot></span>
+  </span>
+</div>
+<div class="letterbox" aria-hidden="true"></div>`;
 }
+
+/** Position (0..1) of a month on the HUD track. */
+const trackX = (m: number) => +((m - TRACK.from) / (TRACK.to - TRACK.from)).toFixed(4);
 
 function hero(l: Locale): string {
   const c = copy[l].hero;
@@ -94,7 +107,7 @@ function act1(l: Locale): string {
   const beats = c.beats
     .map((b, i) => {
       const a = 0.2 + i * 0.2;
-      return `<article class="beat beat--${i % 2 ? "right" : "left"}"${win(a, a + 0.2, i === c.beats.length - 1)}><h3 class="beat__title">${esc(b.h)}</h3><p>${esc(b.p)}</p></article>`;
+      return `<article class="beat beat--${i % 2 ? "right" : "left"}"${win(a, Math.min(a + 0.2, 0.985))}><h3 class="beat__title">${esc(b.h)}</h3><p>${esc(b.p)}</p></article>`;
     })
     .join("");
   return `
@@ -150,7 +163,7 @@ function orbit(l: Locale): string {
     .map((a) => {
       const t = a.text[l];
       return `<li class="ach">
-        <p class="ach__metric"><span class="ach__num">${esc(t.metric)}</span> <span class="ach__unit">${esc(t.unit)}</span></p>
+        <p class="ach__metric"><span class="ach__num" aria-hidden="true" data-count="${esc(t.metric)}">${esc(t.metric)}</span><span class="visually-hidden">${esc(t.metric)}</span> <span class="ach__unit">${esc(t.unit)}</span></p>
         <h3 class="ach__title">${esc(t.title)}</h3>
         <p class="ach__summary">${esc(t.summary)}</p>
         <details class="ach__more"><summary>${esc(c.more)}</summary>
@@ -190,8 +203,8 @@ function pod(l: Locale, p: Project, i: number): string {
     p.live ? ext(p.live, esc(c.live), "pod__link") : "",
   ].join("");
   return `
-<article class="pod" id="pod-${p.id}" data-pod="${p.id}" data-kind="${p.kind}" data-stack="${esc(p.stack.join("|"))}" aria-labelledby="pod-title-${p.id}">
-  <p class="pod__n"><span>${pad(i + 1)}</span> <span>${esc(c.kind[p.kind])}, ${esc(p.team ? c.team : c.solo)}</span></p>
+<article class="pod" id="pod-${p.id}" data-pod="${p.id}" data-kind="${p.kind}" data-month="${monthOf(p.date)}" data-ym="${p.date}" data-title="${esc(t.title)}" data-stack="${esc(p.stack.join("|"))}" aria-labelledby="pod-title-${p.id}">
+  <p class="pod__n"><span>${pad(i + 1)}</span> <time class="pod__date" datetime="${p.date}">${esc(formatMonth(p.date, l))}</time> <span>${esc(c.kind[p.kind])}, ${esc(p.team ? c.team : c.solo)}</span></p>
   ${media}
   <h3 class="pod__title" id="pod-title-${p.id}">${esc(t.title)}</h3>
   <p class="pod__summary">${esc(t.summary)}</p>
@@ -273,6 +286,18 @@ function hal(l: Locale): string {
 </section>`;
 }
 
+/** An era marker in the mission log, placed before the first project of that era. */
+function era(l: Locale, beforeId: string): string {
+  const e = copy[l].act3.eras.find((x) => x.before === beforeId);
+  if (!e) return "";
+  return `
+<div class="era" data-era>
+  <p class="era__when">${esc(e.when)}</p>
+  <h3 class="era__title">${esc(e.title)}</h3>
+  <p class="era__note">${esc(e.note)}</p>
+</div>`;
+}
+
 function mission(l: Locale): string {
   const c = copy[l].act3;
   return `
@@ -284,7 +309,7 @@ function mission(l: Locale): string {
   <div class="reel" data-reel aria-label="${esc(c.reelLabel)}" role="region">
     <div class="reel__pin">
       <div class="reel__track" data-reel-track>
-        ${projects.map((p, i) => pod(l, p, i)).join("")}
+        ${projects.map((p, i) => era(l, p.id) + pod(l, p, i)).join("")}
       </div>
       <p class="reel__count" aria-hidden="true" data-reel-count>${esc(c.progress(1, projects.length))}</p>
     </div>

@@ -7,6 +7,7 @@ interface Beat {
   b: number;
   hold: boolean;
   last: number;
+  title: boolean;
 }
 
 /** Fades every [data-window] beat of the pinned stages from its section's progress. */
@@ -18,16 +19,23 @@ export function createBeats(reduced: boolean) {
     if (!section) continue;
     const beats = [...section.querySelectorAll<HTMLElement>("[data-window]")].map((el) => {
       const [a, b] = el.dataset.window!.split(",").map(Number);
-      return { el, a, b, hold: el.hasAttribute("data-hold"), last: -1 };
+      return { el, a, b, hold: el.hasAttribute("data-hold"), last: -1, title: el.classList.contains("intertitle") };
     });
     stages.push({ key, beats });
   }
 
-  return function update(t: Timeline) {
+  /** Returns how much an intertitle is on screen (0..1), which drives the letterbox. */
+  return function update(t: Timeline): number {
+    let titles = 0;
     for (const s of stages) {
       const p = t[s.key];
       for (const beat of s.beats) {
         const o = beatOpacity(p, beat.a, beat.b, beat.hold);
+        if (beat.title) {
+          titles = Math.max(titles, o);
+          // Kubrick-style intertitle: the tracking opens slowly while it is held.
+          if (o > 0.001 && !reduced) beat.el.style.setProperty("--k", clamp((p - beat.a) / (beat.b - beat.a)).toFixed(3));
+        }
         if (Math.abs(o - beat.last) < 0.002) continue;
         beat.last = o;
         beat.el.style.opacity = o.toFixed(3);
@@ -37,6 +45,7 @@ export function createBeats(reduced: boolean) {
         beat.el.classList.toggle("is-on", o > 0.5);
       }
     }
+    return titles;
   };
 }
 
@@ -51,9 +60,24 @@ export function createReel(onLayout: () => void) {
   const wide = matchMedia("(min-width: 56rem)");
   let distance = 0;
   let lastIndex = -1;
+  let centers: number[] = [];
+  let fNow = 0;
+  const READ = 0.42;
   let label: (i: number, n: number) => string = (i, n) => `${i} / ${n}`;
 
+  function syncEras() {
+    // An era marker stays only while at least one of its compartments is visible.
+    for (const era of track.querySelectorAll<HTMLElement>("[data-era]")) {
+      let any = false;
+      for (let el = era.nextElementSibling; el && !el.hasAttribute("data-era"); el = el.nextElementSibling) {
+        if (el.classList.contains("pod") && !(el as HTMLElement).hidden) any = true;
+      }
+      era.hidden = !any;
+    }
+  }
+
   function layout() {
+    syncEras();
     const on = wide.matches;
     document.documentElement.classList.toggle("reel-on", on);
     if (!on) {
@@ -65,18 +89,37 @@ export function createReel(onLayout: () => void) {
     }
     distance = Math.max(0, track.scrollWidth - innerWidth);
     reel.style.height = `${Math.round(distance + innerHeight)}px`;
+    const tr = track.getBoundingClientRect();
+    centers = visiblePods().map((p) => {
+      const r = p.getBoundingClientRect();
+      return r.left - tr.left + r.width / 2;
+    });
     onLayout();
   }
 
   const visiblePods = () => [...track.querySelectorAll<HTMLElement>(".pod:not([hidden])")];
 
+  /** Fractional index of the compartment at the reading line. */
+  function indexAt(read: number): number {
+    if (centers.length < 2) return 0;
+    if (read <= centers[0]) return 0;
+    for (let k = 1; k < centers.length; k++) {
+      if (read <= centers[k]) return k - 1 + (read - centers[k - 1]) / (centers[k] - centers[k - 1] || 1);
+    }
+    return centers.length - 1;
+  }
+
   function update(t: Timeline) {
-    if (!wide.matches) return;
+    const pods = visiblePods();
+    if (!wide.matches) {
+      fNow = clamp(t.reel) * Math.max(0, pods.length - 1);
+      return;
+    }
     const x = -t.reel * distance;
     track.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
-    const pods = visiblePods();
     if (!pods.length) return;
-    const i = clamp(Math.round(t.reel * (pods.length - 1)), 0, pods.length - 1);
+    fNow = indexAt(t.reel * distance + innerWidth * READ);
+    const i = clamp(Math.round(fNow), 0, pods.length - 1);
     if (i !== lastIndex) {
       lastIndex = i;
       pods.forEach((p, k) => p.classList.toggle("is-current", k === i));
@@ -88,7 +131,7 @@ export function createReel(onLayout: () => void) {
   function scrollYFor(pod: HTMLElement): number {
     const pods = visiblePods();
     const i = Math.max(0, pods.indexOf(pod));
-    const p = pods.length > 1 ? i / (pods.length - 1) : 0;
+    const p = distance > 0 && centers[i] != null ? clamp((centers[i] - innerWidth * READ) / distance) : 0;
     const top = reel.getBoundingClientRect().top + scrollY;
     return top + p * distance;
   }
@@ -100,6 +143,11 @@ export function createReel(onLayout: () => void) {
     update,
     scrollYFor,
     isWide: () => wide.matches,
+    /** Fractional index of the current compartment among the visible ones. */
+    get position() {
+      return fNow;
+    },
+    visiblePods,
     setLabel(fn: (i: number, n: number) => string) {
       label = fn;
       lastIndex = -1;

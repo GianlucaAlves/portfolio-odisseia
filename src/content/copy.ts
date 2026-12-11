@@ -44,7 +44,7 @@ const pt = {
     n: "Ato I",
     title: "A aurora do homem",
     beats: [
-      { h: "Antes da ferramenta", p: "Em 2025 eu ainda não programava. Havia a paisagem inteira e nenhum instrumento para mexer nela." },
+      { h: "Antes da ferramenta", p: "Antes de 2025 eu não programava. Havia a paisagem inteira e nenhum instrumento para mexer nela." },
       { h: "O primeiro osso", p: "HTML, CSS e JavaScript foram o osso nas mãos: ferramentas simples, mas já bastavam para construir algo de verdade." },
       { h: "Fundamentos", p: "Em agosto de 2025 comecei Desenvolvimento de Software Multiplataforma na Fatec Jacareí. Vieram Node.js, Express, PostgreSQL, Git e Scrum." },
       { h: "Mirando o céu", p: "Meu primeiro projeto em equipe foi o site do laboratório de sensoriamento remoto agrícola do INPE, com painel administrativo e autenticação JWT." },
@@ -70,7 +70,13 @@ const pt = {
   act3: {
     n: "Ato III",
     title: "Missão Júpiter",
-    lede: "Nove projetos a bordo da Discovery, um por compartimento. HAL pode filtrar a tripulação por tipo ou tecnologia.",
+    lede: "O diário de bordo volta ao primeiro registro. Nove projetos, na ordem em que nasceram: do HTML puro ao produto com CI e SonarQube. HAL pode filtrar a tripulação.",
+    eras: [
+      { before: "agrirslab", when: "2025, 2º semestre", title: "Primeiro projeto em equipe", note: "Fatec Jacareí. HTML, CSS e JavaScript puros, com Node.js no servidor." },
+      { before: "terminal-portfolio", when: "Fevereiro de 2026", title: "React e TypeScript", note: "Três projetos pessoais no mesmo mês: do front puro a APIs com banco e Docker." },
+      { before: "fatecbot", when: "Maio de 2026", title: "Ericsson e FatecBot", note: "O estágio começa no mesmo mês do segundo projeto acadêmico." },
+      { before: "jornada-estagio", when: "2026, 2º semestre", title: "Produto e comunicação", note: "Uma apresentação vira jogo. No GreenER, Product Owner de uma equipe de cinco." },
+    ],
     reelLabel: "Compartimentos da nave",
     open: "Abrir compartimento",
     code: "Código",
@@ -165,7 +171,7 @@ const en: Copy = {
     n: "Act I",
     title: "The dawn of man",
     beats: [
-      { h: "Before the tool", p: "In 2025 I did not program yet. There was the whole landscape and no instrument to shape it." },
+      { h: "Before the tool", p: "Before 2025 I did not program. There was the whole landscape and no instrument to shape it." },
       { h: "The first bone", p: "HTML, CSS and JavaScript were the bone in my hand: simple tools, but enough to build something real." },
       { h: "Foundations", p: "In August 2025 I started Multiplatform Software Development at Fatec Jacareí. Node.js, Express, PostgreSQL, Git and Scrum followed." },
       { h: "Aiming at the sky", p: "My first team project was the website of INPE’s agricultural remote sensing lab, with an admin panel and JWT authentication." },
@@ -191,7 +197,13 @@ const en: Copy = {
   act3: {
     n: "Act III",
     title: "Jupiter mission",
-    lede: "Nine projects aboard Discovery, one per compartment. HAL can filter the crew by kind or technology.",
+    lede: "The ship’s log rewinds to its first entry. Nine projects in the order they were born: from plain HTML to a product with CI and SonarQube. HAL can filter the crew.",
+    eras: [
+      { before: "agrirslab", when: "2025, second half", title: "First team project", note: "Fatec Jacareí. Plain HTML, CSS and JavaScript, with Node.js on the server." },
+      { before: "terminal-portfolio", when: "February 2026", title: "React and TypeScript", note: "Three personal projects in one month: from plain frontend to APIs with a database and Docker." },
+      { before: "fatecbot", when: "May 2026", title: "Ericsson and FatecBot", note: "The internship starts the same month as the second academic project." },
+      { before: "jornada-estagio", when: "2026, second half", title: "Product and communication", note: "A presentation becomes a game. On GreenER, Product Owner of a team of five." },
+    ],
     reelLabel: "Ship compartments",
     open: "Open compartment",
     code: "Code",

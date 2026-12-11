@@ -39,6 +39,16 @@ scripts/     scrollshot (captura de tela ao longo do scroll)
 public/      screenshots dos projetos, currículo e favicon
 ```
 
+## Narrativa
+
+O scroll percorre a cronologia real, de antes de 2025 até dezembro de 2026. As datas dos projetos são as de criação dos repositórios no GitHub.
+
+- Diário de bordo (HUD): um relógio de missão com mês, lugar e uma trilha de 2025 a 2026, avançando com o scroll (`src/engine/clock.ts`, dados em `src/content/journey.ts`).
+- Ato I: a face do monólito vira tela e digita o código de cada fase: HTML/CSS/JS, Express na Fatec e AgriRS com JWT.
+- Ato II: os módulos do stack acoplam na estação um por um. Na órbita da Ericsson uma nave acopla e as métricas são contadas ao entrar na tela.
+- Ato III: os projetos aparecem em ordem cronológica, com marcadores de era. No início, o diário volta no tempo até o primeiro projeto.
+- Som: trilha sintetizada em WebAudio, desligada por padrão (botão "Som" no menu).
+
 ## Notas
 
 - Não há nenhuma imagem ou trecho do filme. Todas as cenas são geradas em WebGL.
