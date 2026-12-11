@@ -20,6 +20,8 @@ export interface Project {
   stack: string[];
   repo: string;
   live: string;
+  /** Project documentation site, shown when there is no live app to link. */
+  docs?: string;
   screenshots: Shot[];
   text: Localized<{
     title: string;

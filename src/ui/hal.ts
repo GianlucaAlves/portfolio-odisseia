@@ -43,22 +43,26 @@ export function createHal(locale: Locale, reduced: boolean, onFilter: () => void
 
   function open(state: boolean) {
     panel.hidden = !state;
-    eye.setAttribute("aria-expanded", String(state));
+    toggles.forEach((t) => t.setAttribute("aria-expanded", String(state)));
     if (state) {
       speak(c.greet);
       panel.querySelector<HTMLInputElement>("input:checked")?.focus();
     }
   }
 
+  // the eye on wide screens, a button in the mission intro on phones; focus goes back to whichever opened it
+  let opener: HTMLButtonElement = eye;
+  const back = () => (opener.offsetParent ? opener : eye).focus();
   toggles.forEach((b) => b.addEventListener("click", () => {
     const willOpen = panel.hidden;
+    if (willOpen) opener = b;
     open(willOpen);
-    if (!willOpen) eye.focus();
+    if (!willOpen) back();
   }));
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !panel.hidden) {
       open(false);
-      eye.focus();
+      back();
     }
   });
 

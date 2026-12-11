@@ -200,7 +200,7 @@ function pod(l: Locale, p: Project, i: number): string {
     : `<div class="pod__media pod__media--type"><p class="pod__nomedia">${esc(c.noShots)}</p><p class="pod__stackbig">${p.stack.slice(0, 6).map(esc).join(" ")}</p></div>`;
   const links = [
     ext(p.repo, esc(c.code), "pod__link"),
-    p.live ? ext(p.live, esc(c.live), "pod__link") : "",
+    p.live ? ext(p.live, esc(c.live), "pod__link") : p.docs ? ext(p.docs, esc(c.docs), "pod__link") : "",
   ].join("");
   return `
 <article class="pod" id="pod-${p.id}" data-pod="${p.id}" data-kind="${p.kind}" data-month="${monthOf(p.date)}" data-ym="${p.date}" data-title="${esc(t.title)}" data-stack="${esc(p.stack.join("|"))}" aria-labelledby="pod-title-${p.id}">
@@ -242,7 +242,7 @@ function podDialog(l: Locale, p: Project, i: number): string {
       <h3 class="dlg__h">${esc(c.dialog.highlights)}</h3>
       <ul class="dlg__hl">${hls}</ul>
       <ul class="chips">${p.stack.map((s) => `<li class="chip">${esc(s)}</li>`).join("")}</ul>
-      <p class="dlg__links">${ext(p.repo, `${esc(c.code)} <span class="visually-hidden">${esc(t.title)}</span>`, "btn btn--small btn--ghost")}${p.live ? ext(p.live, `${esc(c.live)} <span class="visually-hidden">${esc(t.title)}</span>`, "btn btn--small btn--primary") : ""}</p>
+      <p class="dlg__links">${ext(p.repo, `${esc(c.code)} <span class="visually-hidden">${esc(t.title)}</span>`, "btn btn--small btn--ghost")}${p.live ? ext(p.live, `${esc(c.live)} <span class="visually-hidden">${esc(t.title)}</span>`, "btn btn--small btn--primary") : p.docs ? ext(p.docs, `${esc(c.docs)} <span class="visually-hidden">${esc(t.title)}</span>`, "btn btn--small btn--ghost") : ""}</p>
     </div>
   </div>
 </dialog>`;
@@ -305,6 +305,7 @@ function mission(l: Locale): string {
   <div class="mission__intro container">
     ${intertitle(c.n, c.title, "act3-title", "")}
     <p class="mission__lede">${esc(c.lede)}</p>
+    <button class="btn btn--small btn--ghost hal-cta" type="button" aria-controls="hal" aria-expanded="false" data-hal-toggle><span class="hal-cta__dot" aria-hidden="true"></span>${esc(copy[l].hal.open)}</button>
   </div>
   <div class="reel" data-reel aria-label="${esc(c.reelLabel)}" role="region">
     <div class="reel__pin">

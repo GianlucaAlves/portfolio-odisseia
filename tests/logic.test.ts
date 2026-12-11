@@ -48,7 +48,7 @@ describe("content", () => {
 });
 
 const tl = (o: Partial<Timeline>): Timeline => ({
-  vw: 1440, vh: 900, doc: 0, hero: 0, act1: 0, act2: 0, orbit: 0, missionIntro: 0, reel: 0, act4: 0, contact: 0,
+  vw: 1440, vh: 900, doc: 0, hero: 0, act1: 0, act2: 0, orbit: 0, missionIntro: 0, reel: 0, act4: 0, contact: 0, reelTop: 0,
   active: "inicio", boundary: null, ...o,
 });
 

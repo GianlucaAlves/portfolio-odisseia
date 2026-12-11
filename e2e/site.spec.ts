@@ -40,7 +40,8 @@ test("HAL filters projects by technology", async ({ page }) => {
   await page.goto("./");
   await page.locator("#missao").scrollIntoViewIfNeeded();
   await page.evaluate(() => document.getElementById("missao")!.scrollIntoView());
-  const eye = page.locator(".hal-eye");
+  // wide screens: the floating eye; phones: the button in the mission intro
+  const eye = page.locator("[data-hal-toggle]:visible").first();
   await expect(eye).toBeVisible({ timeout: 8000 });
   await eye.click();
   const panel = page.locator("#hal");

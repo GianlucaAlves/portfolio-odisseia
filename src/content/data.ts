@@ -43,7 +43,9 @@ const projectList: Omit<Project, "date">[] = [
     team: true,
     stack: ["React", "TypeScript", "NestJS", "TypeORM", "PostgreSQL", "Docker", "Azure", "SonarQube"],
     repo: "https://github.com/Seliganessecodigo/ABP-3DSM",
-    live: "https://seliganessecodigo.github.io/ABP-3DSM/",
+    // the running app was an Azure for Students staging deployment that is offline now; link the docs site
+    live: "",
+    docs: "https://seliganessecodigo.github.io/ABP-3DSM/",
     screenshots: [
       { file: "greener-1.jpg", caption: { pt: "Dashboard ambiental: energia, CO₂e, sucesso da coleta, série temporal e composição por aplicação.", en: "Environmental dashboard: energy, CO₂e, collection success, time series and composition by application." } },
       { file: "greener-2.jpg", caption: { pt: "Catálogo de aplicações monitoradas, com região, estado e ações.", en: "Catalog of monitored applications with region, state and actions." } },
@@ -222,7 +224,15 @@ const projectList: Omit<Project, "date">[] = [
     stack: ["React", "TypeScript", "Vite", "Tailwind CSS", "shadcn/ui", "Node.js", "Express", "Prisma", "PostgreSQL", "Docker", "JWT"],
     repo: "https://github.com/GianlucaAlves/ABP---2DSM-2026",
     live: "",
-    screenshots: [],
+    // captured from a local Docker run of the project with its seeded demo data (fictitious users and tickets)
+    screenshots: [
+      { file: "fatecbot-1.jpg", caption: { pt: "Página inicial: a secretaria acadêmica disponível 24h, sem cadastro.", en: "Home page: the academic secretariat available 24/7, no sign-up needed." } },
+      { file: "fatecbot-2.jpg", caption: { pt: "O Caré, assistente do chatbot, pergunta o curso e mostra as opções.", en: "Caré, the chatbot assistant, asks for the course and lists the options." } },
+      { file: "fatecbot-3.jpg", caption: { pt: "Resposta sobre disciplinas remotas, com a fonte oficial (o PPC do curso) e avaliação.", en: "Answer about remote classes, with its official source (the course plan) and a rating." } },
+      { file: "fatecbot-4.jpg", caption: { pt: "Painel do administrador: tickets abertos, cliques até a resposta e avaliações.", en: "Admin dashboard: open tickets, clicks to an answer and ratings." } },
+      { file: "fatecbot-5.jpg", caption: { pt: "Editor da árvore de navegação, nível por nível.", en: "Navigation tree editor, level by level." } },
+      { file: "fatecbot-6.jpg", caption: { pt: "Tickets encaminhados pelo chatbot (dados de demonstração).", en: "Tickets routed by the chatbot (demo data)." } },
+    ],
     text: {
       pt: {
         title: "FatecBot",
@@ -499,12 +509,12 @@ export const experience = {
   role: { pt: "Estagiário de Desenvolvimento de Software", en: "Software Development Intern" },
   start: "2026-05",
   systems: {
-    pt: "Trabalho no software do chão de fábrica. Ele acompanha montagem, inspeção, reparo e ordens de produção, e liga o sistema local a um produto global de rastreabilidade de manufatura.",
-    en: "I work on shop-floor software. It tracks assembly, inspection, repair and production orders, and links the local system to a global manufacturing traceability product.",
+    pt: "Trabalho nos sistemas que a fábrica usa para registrar cada etapa da produção: montagem, inspeção, reparo e ordens de produção. O sistema da fábrica é conectado a um produto global da Ericsson que faz a rastreabilidade dessa produção.",
+    en: "I work on the systems the factory uses to record every production step: assembly, inspection, repair and production orders. The factory system is connected to a global Ericsson product that handles traceability for that production.",
   },
   responsibility: {
-    pt: "Se esses sistemas falham, a produção pode parar junto.",
-    en: "If these systems fail, production can stop with them.",
+    pt: "Se esses sistemas param, a linha de produção pode parar junto.",
+    en: "If these systems stop, the production line can stop with them.",
   },
   technologies: ["C# / .NET", "ASP.NET Core", "Entity Framework Core", "SQL Server", "Angular", "TypeScript", "RxJS", "i18n", "Python", "Azure DevOps", "MCP"],
 };
@@ -513,43 +523,43 @@ export const achievements: Achievement[] = [
   {
     id: "legacy-migration",
     text: {
-      pt: { metric: "08", unit: "microsserviços", title: "Modernização de legado", summary: "Liderei a migração das integrações do sistema de manufatura usado no chão de fábrica.", challenge: "O sistema dependia do banco de um produto legado que ia ser desativado. Se uma integração quebrasse, fluxos de produção podiam parar.", action: "Mapeei as dependências, defini a ordem da migração e troquei o acesso direto ao banco por APIs, um serviço de cada vez. No caminho, evoluí e publiquei novas versões da biblioteca compartilhada que conecta os sistemas.", result: "As integrações migradas agora conversam por API, e cada etapa ficou coberta por testes de comportamento e de integração." },
-      en: { metric: "08", unit: "microservices", title: "Legacy modernization", summary: "I led the migration of the integrations for the manufacturing system used on the shop floor.", challenge: "The system depended on the database of a legacy product that was about to be retired. One broken integration could stop production workflows.", action: "I mapped the dependencies, set the migration order and swapped direct database access for APIs, one service at a time. Along the way I evolved and published new versions of the shared library that connects the systems.", result: "The migrated integrations now talk through APIs, and every step is covered by behavior and integration tests." },
+      pt: { metric: "08", unit: "microsserviços", title: "Migração de um sistema legado", summary: "Liderei a migração das integrações de 8 microsserviços do sistema da fábrica.", challenge: "Esses serviços acessavam direto o banco de dados de um produto antigo, que ia ser desligado. Se uma integração quebrasse no meio do caminho, a produção podia parar.", action: "Levantei do que cada serviço dependia, decidi a ordem da migração e troquei o acesso direto ao banco por chamadas de API, um serviço por vez. Também atualizei e publiquei novas versões da biblioteca que os sistemas usam para se comunicar.", result: "Os serviços migrados agora se falam por API, e cada etapa foi validada com testes de comportamento e de integração." },
+      en: { metric: "08", unit: "microservices", title: "Moving off a legacy system", summary: "I led the migration of the integrations of 8 microservices in the factory system.", challenge: "These services read the database of an old product directly, and that product was being shut down. If an integration broke halfway, production could stop.", action: "I worked out what each service depended on, chose the migration order and replaced direct database access with API calls, one service at a time. I also updated and published new versions of the library the systems use to talk to each other.", result: "The migrated services now talk through APIs, and every step was validated with behavior and integration tests." },
     },
   },
   {
     id: "global-product",
     text: {
-      pt: { metric: "12", unit: "repositórios em 2 produtos", title: "Contribuição internacional", summary: "Contribuí com o produto global que rastreia montagem, inspeção, reparo e ordens de produção.", challenge: "O produto local e o global seguem regras de manufatura que precisam continuar coerentes entre sistemas e equipes diferentes.", action: "Entreguei funcionalidades e correções no produto global. Quando algo travava do lado do outro time, eu ia ao código entender o contrato e voltava com um pedido preciso, com as evidências na mão.", result: "As mudanças foram revisadas e incorporadas pela equipe internacional." },
-      en: { metric: "12", unit: "repositories across 2 products", title: "International contribution", summary: "I contributed to the global product that tracks assembly, inspection, repair and production orders.", challenge: "The local and global products follow manufacturing rules that have to stay consistent across different systems and teams.", action: "I shipped features and fixes to the global product. When something was blocked on the other team’s side, I read the code to understand the contract and came back with a precise request, evidence attached.", result: "The international team reviewed and merged the changes." },
+      pt: { metric: "12", unit: "repositórios em 2 produtos", title: "Código no produto global", summary: "Trabalhei em 12 repositórios, divididos entre o produto da fábrica e o produto global, que é mantido por uma equipe internacional.", challenge: "Os dois produtos precisam seguir as mesmas regras de manufatura, mesmo sendo mantidos por equipes diferentes.", action: "Entreguei funcionalidades e correções no produto global. Quando eu dependia de algo do outro time, lia o código deles para entender como a integração funcionava e abria um pedido claro, com evidências.", result: "As mudanças foram revisadas e aceitas pela equipe internacional." },
+      en: { metric: "12", unit: "repositories across 2 products", title: "Code in the global product", summary: "I worked across 12 repositories, split between the factory product and the global product, which an international team maintains.", challenge: "Both products have to follow the same manufacturing rules, even though different teams maintain them.", action: "I shipped features and fixes to the global product. When I needed something from the other team, I read their code to understand how the integration worked and opened a clear request, with evidence.", result: "The international team reviewed and accepted the changes." },
     },
   },
   {
     id: "integration-tests",
     text: {
-      pt: { metric: "≈720", unit: "verificações automatizadas", title: "Confiança por execução", summary: "Montei projetos de teste com verificações que chegam até as APIs reais, e não param nos mocks.", challenge: "Uma resposta simulada pode parecer certa enquanto a API de verdade já mudou de formato. No chão de fábrica, essa diferença pode travar a produção.", action: "Criei projetos de teste com cerca de 720 verificações, entre testes unitários e integrações rodando contra as APIs reais.", result: "Esses testes pegaram divergências que os mocks deixavam passar. O número é o total dos projetos de teste; não escrevi sozinho cada uma das verificações." },
-      en: { metric: "≈720", unit: "automated checks", title: "Confidence through execution", summary: "I set up test projects whose checks reach the real APIs instead of stopping at mocks.", challenge: "A mocked response can look right while the real API has already changed shape. On the shop floor, that gap can block production.", action: "I created test projects with about 720 checks, from unit tests to integrations running against the real APIs.", result: "These tests caught mismatches the mocks let through. The number is the total for the test projects; I didn’t write every single check myself." },
+      pt: { metric: "≈720", unit: "verificações automatizadas", title: "Testes contra o sistema de verdade", summary: "Montei projetos de teste que chamam as APIs reais, em vez de só simular as respostas.", challenge: "Um teste com resposta simulada (mock) pode passar mesmo quando a API real já mudou. Na fábrica, esse tipo de diferença pode travar a produção.", action: "Criei projetos de teste com cerca de 720 verificações automáticas, de testes unitários a testes de integração que rodam contra as APIs reais.", result: "Esses testes acharam diferenças que os mocks escondiam. As cerca de 720 verificações são o total dos projetos; nem todas foram escritas por mim." },
+      en: { metric: "≈720", unit: "automated checks", title: "Testing against the real system", summary: "I set up test projects that call the real APIs instead of only faking their responses.", challenge: "A test with a faked response (a mock) can pass even after the real API has changed. In the factory, that kind of gap can block production.", action: "I created test projects with about 720 automated checks, from unit tests to integration tests that run against the real APIs.", result: "These tests found differences the mocks were hiding. The roughly 720 checks are the total for the projects; I didn’t write all of them." },
     },
   },
   {
     id: "agent-infrastructure",
     text: {
-      pt: { metric: "MCP", unit: "infraestrutura própria", title: "Engenharia de agentes", summary: "Construí as ferramentas que me ajudam a trabalhar em sistemas grandes e complexos.", challenge: "Um agente só produz mudanças que dá para conferir se tiver contexto, as ferramentas certas e limites claros.", action: "Desenvolvi servidores MCP para investigar manufatura, rastreabilidade e dados, com agentes especializados e etapas de implementação, revisão, build e testes.", result: "Tenho um ambiente meu para investigar, implementar e verificar software. Quem decide e confere o resultado continua sendo eu." },
-      en: { metric: "MCP", unit: "custom infrastructure", title: "Agent engineering", summary: "I built the tools that help me work on large, complex systems.", challenge: "An agent only produces changes you can verify when it has context, the right tools and clear limits.", action: "I developed MCP servers for manufacturing, traceability and data investigation, with specialized agents and implementation, review, build and test stages.", result: "I have my own environment to investigate, implement and verify software. I still make the calls and check the results." },
+      pt: { metric: "MCP", unit: "infraestrutura própria", title: "Agentes de IA no meu dia a dia", summary: "Criei as ferramentas que me deixam usar agentes de IA em sistemas grandes e complexos.", challenge: "Um agente de IA só ajuda de verdade com o contexto certo, ferramentas adequadas e limites claros. Sem isso, ele faz mudanças que ninguém consegue conferir.", action: "Desenvolvi servidores MCP (o protocolo que conecta agentes a ferramentas e dados) para investigar dados de manufatura e de rastreabilidade. Em cima deles, organizei agentes especializados por etapa: implementar, revisar, compilar e testar.", result: "Tenho um ambiente meu para investigar, implementar e testar. As decisões e a conferência do resultado continuam comigo." },
+      en: { metric: "MCP", unit: "custom infrastructure", title: "AI agents in my daily work", summary: "I built the tools that let me use AI agents on large, complex systems.", challenge: "An AI agent only really helps with the right context, the right tools and clear limits. Without them, it makes changes nobody can verify.", action: "I developed MCP servers (the protocol that connects agents to tools and data) to investigate manufacturing and traceability data. On top of them, I set up agents specialized by step: implement, review, build and test.", result: "I have my own environment to investigate, implement and test. I still make the decisions and check the results." },
     },
   },
   {
     id: "error-contract",
     text: {
-      pt: { metric: "08", unit: "serviços e o frontend", title: "Erros que dá para entender", summary: "Fiz as falhas técnicas virarem mensagens traduzidas e úteis para quem está no chão de fábrica.", challenge: "As mensagens eram técnicas e sem tradução. Num ambiente com vários idiomas, ficava difícil entender o que tinha acontecido.", action: "Desenhei um contrato estruturado de códigos de erro e o implantei em oito serviços de backend e na camada de tradução do frontend.", result: "Hoje cada falha tem um código estruturado e uma mensagem no idioma de quem opera o sistema." },
-      en: { metric: "08", unit: "services and the frontend", title: "Errors people can read", summary: "I turned technical failures into translated messages that are useful to people on the shop floor.", challenge: "The messages were technical and untranslated. In a multilingual workplace, it was hard to tell what had gone wrong.", action: "I designed a structured error-code contract and rolled it out across eight backend services and the frontend translation layer.", result: "Every failure now has a structured code and a message in the language of whoever is running the system." },
+      pt: { metric: "08", unit: "serviços e o frontend", title: "Mensagens de erro que ajudam", summary: "Fiz os erros do sistema virarem mensagens claras, no idioma de quem está operando.", challenge: "Quando algo falhava, quem operava o sistema via uma mensagem técnica e sem tradução. Num ambiente com vários idiomas, era difícil saber o que tinha acontecido.", action: "Defini um padrão único de códigos de erro e o apliquei em 8 serviços do backend e na parte do frontend que traduz as mensagens.", result: "Agora cada falha tem um código padronizado e uma mensagem traduzida para quem usa o sistema." },
+      en: { metric: "08", unit: "services and the frontend", title: "Error messages that help", summary: "I turned system errors into clear messages, in the language of whoever is running it.", challenge: "When something failed, operators saw a technical, untranslated message. With several languages in use, it was hard to tell what had happened.", action: "I defined a single error-code standard and applied it across 8 backend services and the part of the frontend that translates messages.", result: "Every failure now has a standard code and a translated message for the people using the system." },
     },
   },
   {
     id: "end-to-end",
     text: {
-      pt: { metric: "E2E", unit: "do banco à interface", title: "Entrega de ponta a ponta", summary: "Liguei banco, APIs e Angular para resolver necessidades da operação do começo ao fim.", challenge: "Uma regra de operação só funciona se chegar à tela com validação, permissão e rastreabilidade coerentes.", action: "Entreguei regras configuráveis em tempo de execução, fluxos de aprovação auditáveis, telas traduzidas e paginação no servidor.", result: "As regras podem ser ajustadas sem uma nova implementação a cada mudança." },
-      en: { metric: "E2E", unit: "database to interface", title: "End-to-end delivery", summary: "I connected the database, APIs and Angular to solve operational needs from start to finish.", challenge: "An operational rule only works if it reaches the screen with consistent validation, permissions and traceability.", action: "I delivered rules configurable at runtime, auditable approval flows, translated screens and server-side pagination.", result: "Rules can be adjusted without a new implementation for every change." },
+      pt: { metric: "E2E", unit: "do banco à interface", title: "Do banco de dados à tela", summary: "Entreguei funcionalidades completas, passando pelo banco, pelas APIs e pelas telas em Angular.", challenge: "Uma regra da operação só serve se chegar à tela com as validações, as permissões e o registro do que foi feito.", action: "Fiz regras que podem ser configuradas com o sistema rodando, fluxos de aprovação com histórico auditável, telas traduzidas e paginação feita no servidor.", result: "Quando uma regra muda, basta ajustar a configuração, sem precisar programar e publicar uma versão nova." },
+      en: { metric: "E2E", unit: "database to interface", title: "From database to screen", summary: "I delivered complete features, going through the database, the APIs and the Angular screens.", challenge: "An operational rule is only useful if it reaches the screen with the validation, the permissions and a record of what was done.", action: "I built rules that can be configured while the system is running, approval flows with an auditable history, translated screens and server-side pagination.", result: "When a rule changes, adjusting the configuration is enough; nobody has to code and ship a new version." },
     },
   },
 ];

@@ -213,7 +213,9 @@ const actOf: Record<string, string> = { aurora: "aurora", salto: "salto", orbita
 let lastActive = "";
 function chrome(t: Timeline) {
   progress.style.transform = `scaleX(${t.doc.toFixed(4)})`;
-  root.classList.toggle("hud-off", t.active === "inicio" || (t.active === "salto" && t.act2 > 0.97) || t.active === "orbita" || t.active === "contato" || (t.active === "missao" && t.missionIntro < 0.12));
+  // while the reel slides up into its pinned spot, its cards pass under the corner widgets: hide them for that moment
+  root.classList.toggle("reel-entering", t.active === "missao" && t.reelTop > 1 && t.reelTop < innerHeight * 0.98);
+  root.classList.toggle("hud-off", t.active === "inicio" || (t.active === "salto" && t.act2 > 0.97) || t.active === "orbita" || t.active === "contato" || t.contact > 0.02 || (t.active === "missao" && t.missionIntro < 0.12));
   drawClock(clockAt(t, log, reel.position, locale));
   if (t.active === lastActive) return;
   lastActive = t.active;

@@ -14,6 +14,8 @@ export interface Timeline {
   reel: number;
   act4: number;
   contact: number;
+  /** Top of the project reel in viewport px (it pins at 0). */
+  reelTop: number;
   /** id of the section under the viewport's centre line. */
   active: string;
   /** Signed distance (px) from viewport centre to the nearest boundary between two sets, and the boundary's fade colour. */
@@ -29,7 +31,7 @@ export function createTimeline() {
   const intro = document.querySelector<HTMLElement>(".mission__intro")!;
 
   const t: Timeline = {
-    vw: innerWidth, vh: innerHeight, doc: 0, hero: 0, act1: 0, act2: 0, orbit: 0, missionIntro: 0, reel: 0, act4: 0, contact: 0,
+    vw: innerWidth, vh: innerHeight, doc: 0, hero: 0, act1: 0, act2: 0, orbit: 0, missionIntro: 0, reel: 0, act4: 0, contact: 0, reelTop: 0,
     active: "inicio", boundary: null,
   };
 
@@ -50,6 +52,7 @@ export function createTimeline() {
     t.orbit = passProgress(r.orbita.top, r.orbita.height, vh);
     t.missionIntro = passProgress(ri.top, ri.height, vh);
     t.reel = pinProgress(rr.top, rr.height, vh);
+    t.reelTop = rr.top;
     t.act4 = pinProgress(r.infinito.top, r.infinito.height, vh);
     t.contact = range(vh - r.contato.top, 0, vh);
 
