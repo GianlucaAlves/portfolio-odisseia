@@ -20,6 +20,7 @@ npm test             # testes unitários (Vitest)
 npx playwright install chromium   # uma vez só
 npm run test:e2e     # E2E + axe em desktop e Pixel 7 (rode o build antes)
 npm run shots        # screenshots ao longo do scroll em shots/ (rode o build antes)
+npm run deploy       # testes + build e publica dist/ na branch gh-pages (GitHub Pages)
 ```
 
 `npm run lint:slop` roda o sloplint do Hallmark e precisa do repositório clonado em `.research/hallmark` (ignorado pelo git).
