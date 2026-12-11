@@ -23,7 +23,9 @@ export function createCodeScreen(files: string[][], beatStarts: number[], width:
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
-  const g = canvas.getContext("2d")!;
+  // A CPU-backed canvas: uploading a GPU-accelerated 2D canvas into WebGL forces a slow
+  // cross-context readback each time the code changes, which stalled the whole Act I.
+  const g = canvas.getContext("2d", { willReadFrequently: true })!;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
@@ -123,12 +125,20 @@ export function createCodeScreen(files: string[][], beatStarts: number[], width:
       typed = from + Math.round((to - from) * range(act1, a + 0.02, a + 0.15));
     }
     const caretOn = reduced ? true : Math.floor(time * 1.8) % 2 === 0;
-    const target = draw(typed, beat, caretOn);
-    scroll = damp(scroll, target, 6, dt);
     const visible = act1 > 0 ? 1 : 0.55 * range(hero, 0, 0.12) + 0.35;
     mat.opacity = clamp(visible * fade);
     mesh.visible = mat.opacity > 0.002;
+    // canvas text + shadow blur + texture upload is the costly part; skip it while nobody sees it
+    if (!mesh.visible) return;
+    // while the scroll types, the face is redrawn and re-uploaded at most 30 times a second;
+    // typing reads the same and the upload cost halves on slow machines
+    if (time - lastDraw < 1 / 30 && time >= lastDraw) return;
+    const elapsed = lastDraw < 0 || time < lastDraw ? dt : Math.min(0.1, time - lastDraw);
+    lastDraw = time;
+    const target = draw(typed, beat, caretOn);
+    scroll = damp(scroll, target, 6, elapsed);
   }
+  let lastDraw = -1;
 
   return { mesh, update };
 }

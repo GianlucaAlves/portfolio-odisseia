@@ -10,7 +10,7 @@
 @import "./base.css";
 
 /* ---------- Stage canvas ---------- */
-.webgl { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; display: block; pointer-events: none; opacity: 0; transition: opacity 1.4s var(--ease-out); }
+.webgl { position: fixed; inset: 0 0 auto 0; width: 100%; height: 100lvh; z-index: 0; display: block; pointer-events: none; opacity: 0; transition: opacity 1.4s var(--ease-out); }
 .webgl.is-ready { opacity: 1; }
 main, .footer { position: relative; z-index: var(--z-base); }
 

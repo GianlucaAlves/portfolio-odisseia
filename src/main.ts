@@ -164,9 +164,9 @@ const counters = [...document.querySelectorAll<HTMLElement>("[data-count]")].map
 const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 function countUp(t: Timeline) {
   if (t.active !== "orbita" && !(t.active === "salto" && t.act2 > 0.9)) return;
-  for (const k of counters) {
-    const r = k.el.getBoundingClientRect();
-    const p = reduced ? 1 : smoothstep(range(innerHeight - r.top, innerHeight * 0.06, innerHeight * 0.42));
+  const tops = counters.map((k) => k.el.getBoundingClientRect().top); // all reads before any write
+  counters.forEach((k, i) => {
+    const p = reduced ? 1 : smoothstep(range(innerHeight - tops[i], innerHeight * 0.06, innerHeight * 0.42));
     let s: string;
     if (!Number.isNaN(k.n)) s = k.prefix + String(Math.round(k.n * p)).padStart(k.digits, "0");
     else {
@@ -178,7 +178,7 @@ function countUp(t: Timeline) {
       k.last = s;
       k.el.textContent = s;
     }
-  }
+  });
 }
 
 // ---------- nav + HUD ----------
@@ -261,7 +261,7 @@ async function bootWebgl() {
 }
 bootWebgl();
 
-function drawTags() {
+function drawTags(layerTop: number) {
   const list = director?.tags();
   for (let i = 0; i < tags.length; i++) {
     const el = tags[i];
@@ -271,23 +271,33 @@ function drawTags() {
       continue;
     }
     // fade tags out as they near the nav bar or the viewport edges instead of clipping under them
-    // (the tag layer scrolls with its section, so measure where the tag really lands on screen)
-    const y = tg.y + (el.parentElement?.getBoundingClientRect().top ?? 0);
-    const edge = Math.min(1, Math.max(0, (y - 96) / 60), Math.max(0, (innerHeight - y - 40) / 60), Math.max(0, (innerWidth - tg.x - el.offsetWidth - 8) / 40));
+    // (the tag layer scrolls with its section, so add where that layer sits on screen)
+    const y = tg.y + layerTop;
+    const tw = (tagWidth[i] ||= el.offsetWidth);
+    const edge = Math.min(1, Math.max(0, (y - 96) / 60), Math.max(0, (innerHeight - y - 40) / 60), Math.max(0, (innerWidth - tg.x - tw - 8) / 40));
     el.style.opacity = (tg.o * edge).toFixed(3);
     el.style.transform = `translate3d(${tg.x.toFixed(1)}px, ${tg.y.toFixed(1)}px, 0) translateY(-50%)`;
     el.classList.toggle("is-active", tg.active);
   }
 }
+const tagWidth: number[] = [];
+const tagLayer = tags[0]?.parentElement ?? null;
+addEventListener("resize", () => (tagWidth.length = 0));
 
+let lastLb = "";
 onFrame((time, dt) => {
+  // reads first: everything that measures layout runs before this frame writes any style,
+  // so the browser lays the page out once per frame instead of once per read
   measured = measure();
+  countUp(measured);
+  const layerTop = director && tagLayer && (measured.active === "salto" || measured.active === "orbita") ? tagLayer.getBoundingClientRect().top : 0;
   pointer.x = damp(pointer.x, target.x, 4, dt);
   pointer.y = damp(pointer.y, target.y, 4, dt);
-  root.style.setProperty("--lb", beats(measured).toFixed(3));
+  // --lb sits on <html>: rewriting it restyles the whole page, so only when it changes
+  const lb = beats(measured).toFixed(3);
+  if (lb !== lastLb) root.style.setProperty("--lb", (lastLb = lb));
   reel.update(measured);
   chrome(measured);
-  countUp(measured);
   score(measured);
   if (cursor) {
     if (pointerPx) {
@@ -300,7 +310,7 @@ onFrame((time, dt) => {
   if (measured.active === "missao") hal.look(pointerPx?.x ?? null, pointerPx?.y ?? null);
   if (director) {
     director.frame(measured, { time, dt, pointer, pointerPx, reduced, aspect: innerWidth / innerHeight });
-    drawTags();
+    drawTags(layerTop);
   }
 });
 

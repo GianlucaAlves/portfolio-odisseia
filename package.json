@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "shots": "node scripts/scrollshot.mjs dist shots --stops 0,4,8,12,16,20,25,30,35,40,45,50,55,60,65,70,75,80,85,90,95,100",
+    "perf": "node scripts/perf.mjs",
     "deploy": "node scripts/deploy.mjs",
     "lint:slop": "node .research/hallmark/skills/hallmark/scripts/sloplint.mjs dist --render"
   },

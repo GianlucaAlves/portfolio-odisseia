@@ -20,6 +20,7 @@ npm test             # testes unitários (Vitest)
 npx playwright install chromium   # uma vez só
 npm run test:e2e     # E2E + axe em desktop e Pixel 7 (rode o build antes)
 npm run shots        # screenshots ao longo do scroll em shots/ (rode o build antes)
+npm run perf         # tempos de frame rolando a página, desktop e celular (com o preview rodando)
 npm run deploy       # testes + build e publica dist/ na branch gh-pages (GitHub Pages)
 ```
 

@@ -77,6 +77,7 @@ export function createReel(onLayout: () => void) {
   }
 
   function layout() {
+    podCache = null; // the HAL filter changes which pods are hidden, then calls layout()
     syncEras();
     const on = wide.matches;
     document.documentElement.classList.toggle("reel-on", on);
@@ -97,7 +98,8 @@ export function createReel(onLayout: () => void) {
     onLayout();
   }
 
-  const visiblePods = () => [...track.querySelectorAll<HTMLElement>(".pod:not([hidden])")];
+  const visiblePods = () => (podCache ??= [...track.querySelectorAll<HTMLElement>(".pod:not([hidden])")]);
+  let podCache: HTMLElement[] | null = null;
 
   /** Fractional index of the compartment at the reading line. */
   function indexAt(read: number): number {

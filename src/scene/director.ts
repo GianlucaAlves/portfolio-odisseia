@@ -79,10 +79,14 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.autoClear = true;
+  // Checking shader errors makes every first draw wait for the driver to finish linking
+  // (getProgramInfoLog blocks the main thread); production shaders are known good, so skip it.
+  renderer.debug.checkShaderErrors = !import.meta.env.PROD;
 
   const coarse = matchMedia("(pointer: coarse)").matches;
   let dpr = Math.min(devicePixelRatio || 1, coarse ? 1.5 : 1.75);
-  const rtOpts = { type: THREE.HalfFloatType, samples: 4, depthBuffer: true };
+  // phones: tile GPUs pay per MSAA sample on float targets; 2 samples at their high DPR look the same
+  const rtOpts = { type: THREE.HalfFloatType, samples: coarse ? 2 : 4, depthBuffer: true };
   const rtA = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const rtB = new THREE.WebGLRenderTarget(1, 1, rtOpts);
 
@@ -149,9 +153,13 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
   if (softGL) { dpr = 0.75; rtA.samples = 0; rtB.samples = 0; }
 
   let w = 1, h = 1;
+  // Phones resize the viewport each time the URL bar slides in or out while scrolling. Reallocating
+  // every render target on each of those is a visible hitch, so on touch screens the canvas is sized
+  // to the tallest viewport (CSS: 100lvh) and only a width change or real growth reallocates.
+  const viewH = () => (coarse ? Math.max(innerHeight, canvas.clientHeight || 0) : innerHeight);
   function resize() {
     w = innerWidth;
-    h = innerHeight;
+    h = viewH();
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     const pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
@@ -170,18 +178,56 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
     }
   }
   resize();
-  addEventListener("resize", resize);
+  let resizeTimer = 0;
+  addEventListener("resize", () => {
+    if (coarse && innerWidth === w && viewH() <= h) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(resize, 120);
+  });
 
-  // Adaptive resolution: if frames run long for a second, render fewer pixels.
-  let slow = 0;
+  // Adaptive resolution: track a smoothed frame time and, when the machine cannot hold ~45 fps,
+  // render fewer pixels, one step at a time. Frames right after boot or a step are ignored, so a
+  // one-off hitch does not read as a slow GPU.
+  let ema = 1 / 60, settle = 90;
+  const floorDpr = 0.6;
   function adapt(dt: number) {
-    slow = dt > 1 / 40 ? slow + 1 : Math.max(0, slow - 2);
-    if (slow > 60 && dpr > 0.7) {
-      dpr = Math.max(0.7, dpr * 0.82);
-      slow = 0;
+    if (settle > 0) { settle--; return; }
+    ema += (Math.min(dt, 0.1) - ema) * 0.05;
+    if (ema > 1 / 45 && dpr > floorDpr) {
+      dpr = Math.max(floorDpr, dpr * 0.85);
+      ema = 1 / 60;
+      settle = 45;
       resize();
     }
   }
+
+  // Compile every set's shaders up front in the background (parallel compile where the driver
+  // supports it), so scrolling into a new act does not freeze while its programs link.
+  // compile() skips hidden objects, so everything is shown for the pass and restored after.
+  async function warm() {
+    const order: SetName[] = ["dawn", "orbit", "discovery", "stargate", "room"];
+    try { await renderer.compileAsync(postScene, postCam); } catch { /* compiles on first use */ }
+    for (const name of order) {
+      const s = sets[name];
+      const hidden: THREE.Object3D[] = [];
+      s.scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+      try { await renderer.compileAsync(s.scene, s.camera); } catch { /* compiles on first use */ }
+      // sets fade solid hulls in and out by switching `transparent`, which is a different program;
+      // build that variant too so the fade does not stall on its first frame
+      const solid: THREE.Material[] = [];
+      s.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m && !Array.isArray(m) && !m.transparent && (m as THREE.MeshStandardMaterial).isMeshStandardMaterial) solid.push(m);
+      });
+      if (solid.length) {
+        for (const m of solid) m.transparent = true;
+        try { await renderer.compileAsync(s.scene, s.camera); } catch { /* compiles on first use */ }
+        for (const m of solid) m.transparent = false;
+      }
+      for (const o of hidden) o.visible = false;
+    }
+  }
+  const warmed = warm();
 
   function draw(set: SceneSet, target: THREE.WebGLRenderTarget) {
     renderer.setRenderTarget(target);
@@ -230,6 +276,7 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
 
   return {
     frame,
+    warmed,
     renderer,
     get plan() {
       return current;
