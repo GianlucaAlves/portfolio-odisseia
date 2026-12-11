@@ -48,7 +48,7 @@ export const hudText = {
   pt: {
     deep: { label: "há 4 milhões de anos", place: "África" },
     before: { label: "antes de 2025", place: "nenhuma linha de código" },
-    rewind: { label: "rebobinando", place: "diário de bordo" },
+    rewind: { label: "rebobinando", place: "ao primeiro registro" },
     future: { label: "2027 →", place: "o próximo salto" },
     contact: { label: "agora", place: "aqui" },
     log: "diário de bordo",
@@ -57,7 +57,7 @@ export const hudText = {
   en: {
     deep: { label: "4 million years ago", place: "Africa" },
     before: { label: "before 2025", place: "not a line of code" },
-    rewind: { label: "rewinding", place: "ship’s log" },
+    rewind: { label: "rewinding", place: "to the first entry" },
     future: { label: "2027 →", place: "the next leap" },
     contact: { label: "now", place: "here" },
     log: "ship’s log",

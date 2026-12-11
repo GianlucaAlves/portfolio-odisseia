@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Timeline } from "../engine/timeline";
 import { easeInCubic, easeInOutCubic, lerp, range, smoothstep } from "../engine/math";
-import { makeMonolith, makeStars, noiseGLSL, panelTexture } from "./gl";
+import { hullTexture, makeMonolith, makeStars, noiseGLSL, spaceEnv } from "./gl";
+import { buildShip } from "./discoveryShip";
 import type { FrameCtx, SceneSet } from "./types";
 
 /*
@@ -13,40 +13,7 @@ import type { FrameCtx, SceneSet } from "./types";
  *   act4 0 -> .16   the camera leaves the ship and rushes the floating monolith
  */
 
-function buildShip(hullMat: THREE.Material, darkMat: THREE.Material) {
-  const g: THREE.BufferGeometry[] = [];
-  const dark: THREE.BufferGeometry[] = [];
-  g.push(new THREE.SphereGeometry(1.3, 56, 40));
-  g.push(new THREE.CylinderGeometry(0.4, 0.55, 1.4, 24).rotateX(Math.PI / 2).translate(0, 0, 1.75));
-  g.push(new THREE.CylinderGeometry(0.17, 0.17, 15.5, 14).rotateX(Math.PI / 2).translate(0, 0, 10));
-  for (let z = 2.8; z < 16.5; z += 0.95) {
-    g.push(new THREE.BoxGeometry(0.62, 0.62, 0.26).translate(0, 0, z));
-  }
-  for (const [x, y] of [[0.55, 0.55], [-0.55, 0.55], [0.55, -0.55], [-0.55, -0.55]]) {
-    g.push(new THREE.BoxGeometry(0.5, 0.5, 2.8).translate(x, y, 13.4));
-  }
-  g.push(new THREE.BoxGeometry(1.9, 1.45, 2.8).translate(0, 0, 18));
-  g.push(new THREE.BoxGeometry(2.4, 0.18, 1.4).translate(0, 0.82, 17.6));
-  for (const x of [-0.6, 0, 0.6]) {
-    g.push(new THREE.CylinderGeometry(0.22, 0.42, 0.9, 20, 1, true).rotateX(Math.PI / 2).translate(x, 0, 19.85));
-  }
-  // antenna mast and dish under the neck
-  g.push(new THREE.CylinderGeometry(0.05, 0.05, 1.1, 8).translate(0, -0.95, 2.4));
-  g.push(new THREE.CylinderGeometry(0.55, 0.08, 0.22, 24, 1, true).rotateX(-Math.PI / 2.4).translate(0, -1.55, 2.6));
-  // pod bay: the dark window band and three doors on the sphere's face
-  dark.push(new THREE.BoxGeometry(1.15, 0.2, 0.3).translate(0, 0.42, -1.14));
-  for (const x of [-0.5, 0, 0.5]) dark.push(new THREE.CylinderGeometry(0.2, 0.2, 0.3, 24).rotateX(Math.PI / 2).translate(x, -0.3, -1.2));
-  const ship = new THREE.Group();
-  ship.add(new THREE.Mesh(mergeGeometries(g.map((x) => x.toNonIndexed()))!, hullMat));
-  ship.add(new THREE.Mesh(mergeGeometries(dark.map((x) => x.toNonIndexed()))!, darkMat));
-  const windowGlow = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.12), new THREE.MeshBasicMaterial({ color: 0xffc58a, transparent: true, opacity: 0.55 }));
-  windowGlow.position.set(0, 0.42, -1.3);
-  windowGlow.rotation.y = Math.PI;
-  ship.add(windowGlow);
-  return ship;
-}
-
-export function createDiscovery(): SceneSet {
+export function createDiscovery(renderer: THREE.WebGLRenderer): SceneSet {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 3000);
   const clear = new THREE.Color(0x010204);
@@ -55,20 +22,25 @@ export function createDiscovery(): SceneSet {
   scene.add(stars);
   const starMat = stars.material as THREE.ShaderMaterial;
 
-  const tex = panelTexture(9);
-  tex.repeat.set(4, 4);
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: tex, roughness: 0.62, metalness: 0.12 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.25, metalness: 0.4 });
-  const ship = buildShip(hullMat, darkMat);
-  scene.add(ship);
-
   const sunDir = new THREE.Vector3(0.85, 0.3, 0.45).normalize();
-  const sun = new THREE.DirectionalLight(0xfff6ea, 3.2);
+  const jupDir = new THREE.Vector3(46, -12, -290).normalize();
+  scene.environment = spaceEnv(renderer, sunDir, { dir: jupDir, color: 0xc89a6a, size: 9 });
+
+  const { map, bump } = hullTexture(9);
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map, bumpMap: bump, bumpScale: 0.35, roughness: 0.58, metalness: 0.08, envMapIntensity: 0.55, side: THREE.DoubleSide });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x6f6a64, roughness: 0.45, metalness: 0.7, envMapIntensity: 0.6, side: THREE.DoubleSide });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x07080a, roughness: 0.08, metalness: 0.2, envMapIntensity: 1.6 });
+  const ship = buildShip(hullMat, metalMat, glassMat);
+  scene.add(ship.group);
+
+  // key: a hard, slightly warm sun; fill: Jupiter's tan bounce from ahead; rim: cold starlight from behind
+  const sun = new THREE.DirectionalLight(0xfff4e6, 3.4);
   sun.position.copy(sunDir).multiplyScalar(40);
-  scene.add(sun, new THREE.AmbientLight(0x10141e, 0.6));
-  const fill = new THREE.DirectionalLight(0xffb27a, 0.35);
-  fill.position.set(-10, -4, -30);
-  scene.add(fill);
+  const bounce = new THREE.DirectionalLight(0xffc48e, 0.55);
+  bounce.position.copy(jupDir).multiplyScalar(40);
+  const rim = new THREE.DirectionalLight(0x9db2ff, 0.8);
+  rim.position.set(-14, 6, 30);
+  scene.add(sun, bounce, rim, new THREE.HemisphereLight(0x1d2434, 0x0d0906, 0.5));
 
   // Jupiter
   const jupMat = new THREE.ShaderMaterial({
@@ -127,8 +99,8 @@ export function createDiscovery(): SceneSet {
     new THREE.Vector3(0, 0.1, -2),
     new THREE.Vector3(2, 0.6, -40),
   ]);
-  const wide = { pos: new THREE.Vector3(16, 5, 34), look: new THREE.Vector3(0, 0, 8) };
-  const wideTall = { pos: new THREE.Vector3(10, 6, 44), look: new THREE.Vector3(0, 0, 9) };
+  const wide = { pos: new THREE.Vector3(16, 5, 34), look: new THREE.Vector3(0, 2.6, 8) };
+  const wideTall = { pos: new THREE.Vector3(10, 6, 44), look: new THREE.Vector3(0, 4, 9) };
   const pos = new THREE.Vector3();
   const look = new THREE.Vector3();
   const a = new THREE.Vector3();
@@ -141,6 +113,7 @@ export function createDiscovery(): SceneSet {
     jupMat.uniforms.uTime.value = ambient;
     jupiter.rotation.y = ambient * 0.01;
     monolith.rotation.y = 0.6 + ambient * 0.02;
+    ship.tick(ctx.time, ctx.reduced);
 
     const tall = ctx.aspect < 0.9;
     const w = tall ? wideTall : wide;

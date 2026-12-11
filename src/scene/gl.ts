@@ -240,3 +240,113 @@ export function panelTexture(seed = 11, size = 512) {
   t.anisotropy = 4;
   return t;
 }
+
+
+/**
+ * Clean spacecraft skin: off-white plating in long rows, thin seams with a
+ * lit lip, the odd hatch and rivet line, and a faint grime wash. The same
+ * canvas doubles as a bump map so the seams catch a raking sun.
+ */
+export function hullTexture(seed = 5, size = 1024) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d")!;
+  const r = rng(seed);
+  g.fillStyle = "#e6e2da";
+  g.fillRect(0, 0, size, size);
+  let y = 0;
+  while (y < size) {
+    const h = 48 + Math.floor(r() * 5) * 24;
+    let x = Math.floor(r() * -200);
+    while (x < size) {
+      const w = 90 + Math.floor(r() * 6) * 40;
+      const v = 222 + Math.floor((r() - 0.5) * 16);
+      g.fillStyle = `rgb(${v},${v - 3},${v - 9})`;
+      g.fillRect(x, y, w, h);
+      // seam: dark groove with a lit lip under it
+      g.fillStyle = "rgba(70,66,60,0.55)";
+      g.fillRect(x, y, w, 2);
+      g.fillRect(x, y, 2, h);
+      g.fillStyle = "rgba(255,255,250,0.5)";
+      g.fillRect(x + 2, y + 2, w - 2, 1);
+      if (r() < 0.12) {
+        // access hatch
+        const hw = 18 + r() * 30, hh = 14 + r() * 18;
+        const hx = x + 10 + r() * Math.max(1, w - hw - 20), hy = y + 8 + r() * Math.max(1, h - hh - 16);
+        g.strokeStyle = "rgba(60,58,54,0.6)";
+        g.lineWidth = 1.5;
+        g.strokeRect(hx, hy, hw, hh);
+        g.strokeRect(hx + 3, hy + 3, hw - 6, hh - 6);
+      } else if (r() < 0.1) {
+        // rivet line
+        g.fillStyle = "rgba(80,76,70,0.45)";
+        for (let k = x + 8; k < x + w - 6; k += 9) g.fillRect(k, y + h - 7, 2, 2);
+      } else if (r() < 0.05) {
+        g.fillStyle = "rgba(40,40,44,0.75)";
+        g.fillRect(x + 6, y + 6, Math.min(w - 12, 50), Math.min(h - 12, 20));
+      }
+      x += w;
+    }
+    y += h;
+  }
+  // grime: soft, wide, barely there
+  for (let i = 0; i < 26; i++) {
+    const gx = r() * size, gy = r() * size, gr = 60 + r() * 220;
+    const grad = g.createRadialGradient(gx, gy, 0, gx, gy, gr);
+    grad.addColorStop(0, `rgba(${r() < 0.5 ? "90,80,66" : "255,255,255"},${0.04 + r() * 0.05})`);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+  }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  const bump = new THREE.CanvasTexture(c);
+  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+  return { map, bump };
+}
+
+/**
+ * Box-projected UVs in object space: every face gets texels at the same
+ * density whatever the part's size, so plating never stretches or shrinks
+ * into noise across differently sized parts.
+ */
+export function boxUV(geo: THREE.BufferGeometry, scale: number) {
+  const p = geo.attributes.position, n = geo.attributes.normal;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    let u: number, v: number;
+    if (ax >= ay && ax >= az) (u = z), (v = y);
+    else if (ay >= az) (u = x), (v = z);
+    else (u = x), (v = y);
+    uv[i * 2] = u * scale;
+    uv[i * 2 + 1] = v * scale;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return geo;
+}
+
+/**
+ * A tiny environment for space: near-black sky, a hard sun and an optional
+ * warm planet glow, pre-filtered so metals get real speculars.
+ */
+export function spaceEnv(renderer: THREE.WebGLRenderer, sunDir: THREE.Vector3, glow?: { dir: THREE.Vector3; color: number; size: number }) {
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(0x030408);
+  const add = (dir: THREE.Vector3, color: THREE.Color, size: number) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(size, 16, 12), new THREE.MeshBasicMaterial({ color }));
+    m.position.copy(dir).normalize().multiplyScalar(40);
+    env.add(m);
+  };
+  add(sunDir, new THREE.Color(12, 11, 10), 3);
+  if (glow) add(glow.dir, new THREE.Color(glow.color).multiplyScalar(1.4), glow.size);
+  // a faint cool sky dome opposite the sun, so shadow sides are not dead black
+  add(sunDir.clone().negate(), new THREE.Color(0x111826), 22);
+  const pm = new THREE.PMREMGenerator(renderer);
+  const tex = pm.fromScene(env, 0.02).texture;
+  pm.dispose();
+  return tex;
+}

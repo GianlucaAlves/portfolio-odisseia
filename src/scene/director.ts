@@ -134,7 +134,7 @@ export function createDirector(canvas: HTMLCanvasElement, roomRGB: [number, numb
 
   const dawn = createDawn(renderer, code);
   const orbit = createOrbit() as ReturnType<typeof createOrbit> & { setPixel(px: number): void };
-  const discovery = createDiscovery();
+  const discovery = createDiscovery(renderer);
   const stargate = createStargate();
   const room = createRoom(new THREE.Color().setRGB(roomRGB[0], roomRGB[1], roomRGB[2], THREE.SRGBColorSpace));
   const sets: Record<SetName, SceneSet> = { dawn, orbit, discovery, stargate, room };

@@ -175,10 +175,10 @@ html.js .gate-line { position: absolute; left: 50%; top: 50%; translate: -50% -5
 html.reel-on .reel__pin { display: flex; align-items: center; }
 html.reel-on .reel__track { display: flex; gap: var(--space-xl); padding-inline: var(--gutter) 30vw; max-width: none; margin: 0; will-change: transform; }
 html.reel-on .reel__count { display: none; }
-html.reel-on .pod { flex: 0 0 min(29rem, 78vw); }
+html.reel-on .pod { flex: 0 0 min(29rem, 78vw); background: color-mix(in oklab, var(--color-paper-2) 74%, transparent); backdrop-filter: blur(10px) saturate(1.1); }
 
 /* Era markers: the mission log's chapter breaks */
-.era { grid-column: 1 / -1; display: grid; align-content: end; gap: var(--space-xs); padding-top: var(--space-lg); border-top: var(--rule-hair) solid var(--color-accent); }
+.era { grid-column: 1 / -1; display: grid; align-content: end; gap: var(--space-xs); padding: var(--space-md); border-top: var(--rule-hair) solid var(--color-accent); background: color-mix(in oklab, var(--color-paper) 72%, transparent); backdrop-filter: blur(8px); border-radius: var(--radius-card); }
 .era[hidden] { display: none !important; }
 html.reel-on .era { flex: 0 0 min(17rem, 62vw); align-self: center; align-content: center; padding: var(--space-xl) var(--space-lg); border-top: 0; border-left: var(--rule-hair) solid var(--color-accent); }
 .era__when { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-muted); }
