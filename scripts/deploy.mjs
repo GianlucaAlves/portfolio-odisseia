@@ -4,7 +4,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
+// only npm needs a shell on Windows (npm.cmd); git gets its args unsplit
+const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: "inherit", shell: cmd === "npm" && process.platform === "win32" });
 const out = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8" }).trim();
 
 const remote = out("git", ["remote", "get-url", "origin"]);
