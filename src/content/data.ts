@@ -43,8 +43,7 @@ const projectList: Omit<Project, "date">[] = [
     team: true,
     stack: ["React", "TypeScript", "NestJS", "TypeORM", "PostgreSQL", "Docker", "Azure", "SonarQube"],
     repo: "https://github.com/Seliganessecodigo/ABP-3DSM",
-    // the running app was an Azure for Students staging deployment that is offline now; link the docs site
-    live: "",
+    live: "https://victorious-smoke-0b24b280f.6.azurestaticapps.net/dashboard",
     docs: "https://seliganessecodigo.github.io/ABP-3DSM/",
     screenshots: [
       { file: "greener-1.jpg", caption: { pt: "Dashboard ambiental: energia, CO₂e, sucesso da coleta, série temporal e composição por aplicação.", en: "Environmental dashboard: energy, CO₂e, collection success, time series and composition by application." } },
@@ -565,7 +564,8 @@ export const achievements: Achievement[] = [
 ];
 
 export const resume = {
-  url: "https://raw.githubusercontent.com/GianlucaAlves/portfolio/ca05bef400eea260aeb5b2bd8b808e74f07d544d/portfolio-codebase/public/resume.pdf",
+  // built by scripts/resume.py into public/ and served next to the site (same URL from / and /en/)
+  url: "https://gianlucaalves.github.io/portfolio-odisseia/resume.pdf",
 };
 
 /** Only channels the owner already published. The phone number is never published. */

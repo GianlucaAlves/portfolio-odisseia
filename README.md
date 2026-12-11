@@ -22,6 +22,7 @@ npm run test:e2e     # E2E + axe em desktop e Pixel 7 (rode o build antes)
 npm run shots        # screenshots ao longo do scroll em shots/ (rode o build antes)
 npm run perf         # tempos de frame rolando a página, desktop e celular (com o preview rodando)
 npm run deploy       # testes + build e publica dist/ na branch gh-pages (GitHub Pages)
+python scripts/resume.py   # gera public/resume.pdf (1 página, sem telefone; precisa de reportlab)
 ```
 
 `npm run lint:slop` roda o sloplint do Hallmark e precisa do repositório clonado em `.research/hallmark` (ignorado pelo git).
